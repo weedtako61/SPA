@@ -63,12 +63,15 @@ async def test_booking_price_and_duration_are_recalculated_from_database(db_sess
     assert result["duration_min"] == service.duration_min + addon.extra_duration_min
     assert result["status"] == "pending"
 
-    saved = await db_session.scalar(
-        select(Booking).where(Booking.code == result["code"])
-    )
-    assert saved is not None
-    assert saved.price_minor == service.price_minor + addon.price_minor
-    assert saved.duration_min == service.duration_min + addon.extra_duration_min
+    # create_booking commits through its own BEGIN IMMEDIATE session. Verify through
+    # a fresh session so this test's earlier SQLite read snapshot cannot hide the commit.
+    async with SessionFactory() as verify_session:
+        saved = await verify_session.scalar(
+            select(Booking).where(Booking.code == result["code"])
+        )
+        assert saved is not None
+        assert saved.price_minor == service.price_minor + addon.price_minor
+        assert saved.duration_min == service.duration_min + addon.extra_duration_min
 
     replay = await create_booking(
         service_id=service.id,
@@ -86,9 +89,10 @@ async def test_booking_price_and_duration_are_recalculated_from_database(db_sess
     assert replay["code"] == result["code"]
     assert replay["cancel_token"] == result["cancel_token"]
 
-    public_details = await get_public_booking(
-        db_session, result["code"], result["cancel_token"]
-    )
+    async with SessionFactory() as verify_session:
+        public_details = await get_public_booking(
+            verify_session, result["code"], result["cancel_token"]
+        )
     assert public_details["code"] == result["code"]
     assert "guest_name" not in public_details
     assert "guest_phone" not in public_details
