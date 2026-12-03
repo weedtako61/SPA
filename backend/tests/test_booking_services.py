@@ -325,3 +325,44 @@ async def test_booking_state_machine_rejects_invalid_transitions(db_session: Asy
     assert booking.status == "confirmed"
     with pytest.raises(BookingError):
         await transition_booking_status(db_session, booking, "expired")
+
+
+@pytest.mark.asyncio
+async def test_phone_cannot_hold_more_than_three_active_future_bookings() -> None:
+    async with SessionFactory() as session:
+        service = await find_service(session, "kedrovaya-sauna")
+        assert service is not None
+        slots = await calculate_availability(session, service.id, future_salon_date())
+        assert len(slots) >= 4
+        service_id = service.id
+        starts = [slot["start_at"] for slot in slots[:4]]
+
+    for index, start_at in enumerate(starts[:3]):
+        await create_booking(
+            service_id=service_id,
+            start_at=start_at,
+            master_id=None,
+            addon_ids=[],
+            guest_name=f"Один гость {index}",
+            guest_phone="+79991234568",
+            guest_email=None,
+            health_notes=None,
+            contraindications_ack=True,
+            personal_data_consent=True,
+            idempotency_key=f"phone-limit-key-{index:04d}",
+        )
+
+    with pytest.raises(BookingError, match="не более трёх"):
+        await create_booking(
+            service_id=service_id,
+            start_at=starts[3],
+            master_id=None,
+            addon_ids=[],
+            guest_name="Один гость",
+            guest_phone="+79991234568",
+            guest_email=None,
+            health_notes=None,
+            contraindications_ack=True,
+            personal_data_consent=True,
+            idempotency_key="phone-limit-key-0004",
+        )
