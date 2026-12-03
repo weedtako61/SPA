@@ -23,8 +23,6 @@ export function Hero({ video, onBook }: HeroProps) {
     const updateMotion = () => setReducedMotion(media.matches);
     updateMotion();
     media.addEventListener("change", updateMotion);
-
-    setReducedMotion(media.matches);
     setSaveData(Boolean(navigator.connection?.saveData));
     setMotionPreferenceReady(true);
     return () => media.removeEventListener("change", updateMotion);
@@ -33,6 +31,10 @@ export function Hero({ video, onBook }: HeroProps) {
   useEffect(() => {
     const element = videoRef.current;
     if (!element || !hasVideo) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
     const observer = new IntersectionObserver(
       ([entry]) => setInView(entry.isIntersecting),
       { threshold: 0.08 }
