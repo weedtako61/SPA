@@ -551,7 +551,8 @@ async def admin_time_blocks(
     date_to: date | None = None,
 ) -> list[dict[str, object]]:
     statement = select(TimeBlock)
-    zone = ZoneInfo(settings.salon_timezone)
+    salon = await session.get(SalonSettings, 1)
+    zone = ZoneInfo(salon.salon_timezone if salon else settings.salon_timezone)
     if date_from:
         statement = statement.where(TimeBlock.start_at >= datetime.combine(date_from, time.min, zone).astimezone(UTC))
     if date_to:
@@ -632,7 +633,8 @@ async def admin_bookings(
         .outerjoin(Master, Master.id == Booking.master_id)
     )
     count_statement = select(func.count(Booking.id))
-    zone = ZoneInfo(settings.salon_timezone)
+    salon = await session.get(SalonSettings, 1)
+    zone = ZoneInfo(salon.salon_timezone if salon else settings.salon_timezone)
     if date_from:
         start_utc = datetime.combine(date_from, time.min, zone).astimezone(UTC)
         statement = statement.where(Booking.start_at >= start_utc)
