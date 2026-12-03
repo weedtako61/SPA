@@ -57,7 +57,10 @@ def _booking_created_payload(
         "currency": currency,
         "hold_expires_at": booking.hold_expires_at,
         "cancel_token": cancel_token,
-        "cancel_url": f"/booking/cancel?code={booking.code}&token={cancel_token}",
+        "cancel_url": (
+            f"{settings.public_web_url.rstrip('/')}/booking/cancel"
+            f"?code={booking.code}&token={cancel_token}"
+        ),
     }
 
 
