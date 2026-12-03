@@ -60,8 +60,12 @@ async def maintenance_once() -> tuple[int, int]:
     for service_id, start_at, master_id in expired_slots:
         try:
             await notify_waitlist_for_open_slot(service_id, start_at, master_id)
-        except Exception:
-            logger.exception("waitlist_notification_failed service_id=%s", service_id)
+        except Exception as exc:
+            logger.error(
+                "waitlist_notification_failed service_id=%s error_type=%s",
+                service_id,
+                type(exc).__name__,
+            )
 
     if expired_slots or purged_count:
         logger.info(
@@ -80,6 +84,8 @@ async def maintenance_loop(interval_seconds: int = 30) -> None:
             await maintenance_once()
         except asyncio.CancelledError:
             raise
-        except Exception:
-            logger.exception("maintenance_iteration_failed")
+        except Exception as exc:
+            logger.error(
+                "maintenance_iteration_failed error_type=%s", type(exc).__name__
+            )
         await asyncio.sleep(interval_seconds)
