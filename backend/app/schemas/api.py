@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time
-from typing import Literal
+from typing import Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -297,9 +298,55 @@ class SalonSettingsPatch(BaseModel):
     cancel_before_hours: int | None = Field(default=None, ge=0, le=720)
     auto_confirm: bool | None = None
 
+    @field_validator("currency")
+    @classmethod
+    def validate_currency_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.upper()
+        if len(normalized) != 3 or not normalized.isalpha():
+            raise ValueError("Код валюты должен состоять из трёх латинских букв")
+        return normalized
+
+    @field_validator("salon_timezone")
+    @classmethod
+    def validate_salon_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError("Неизвестная таймзона") from exc
+        return value
+
+    @field_validator("working_hours")
+    @classmethod
+    def validate_working_hours(
+        cls, value: dict[str, dict[str, str | bool]] | None
+    ) -> dict[str, dict[str, str | bool]] | None:
+        if value is None:
+            return None
+        if set(value) != {str(day) for day in range(7)}:
+            raise ValueError("Рабочие часы должны содержать все семь дней недели")
+        for day, hours in value.items():
+            if hours.get("closed") is True:
+                continue
+            opening = hours.get("start")
+            closing = hours.get("end")
+            if not isinstance(opening, str) or not isinstance(closing, str):
+                raise ValueError(f"Для дня {day} укажите start и end в формате HH:MM")
+            try:
+                start_time = time.fromisoformat(opening)
+                end_time = time.fromisoformat(closing)
+            except ValueError as exc:
+                raise ValueError(f"Некорректный формат времени для дня {day}") from exc
+            if start_time >= end_time:
+                raise ValueError(f"Время закрытия для дня {day} должно быть позже открытия")
+        return value
+
 
 class PaginatedResponse(BaseModel):
-    items: list[dict]
+    items: list[dict[str, Any]]
     page: int
     page_size: int
     total: int
