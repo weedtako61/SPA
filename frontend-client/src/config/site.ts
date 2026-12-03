@@ -1,7 +1,7 @@
 export const siteConfig = {
   name: "AQUASPA",
   tagline: "Искусство быть в тепле",
-  publicUrl: (import.meta.env.VITE_PUBLIC_WEB_URL ?? window.location.origin).replace(/\/$/, ""),
+  publicUrl: (import.meta.env.VITE_PUBLIC_WEB_URL ?? "http://localhost:5173").replace(/\/$/, ""),
   phone: import.meta.env.VITE_SALON_PHONE?.trim() || null,
   address: import.meta.env.VITE_SALON_ADDRESS?.trim() || null,
   mapUrl: import.meta.env.VITE_SALON_MAP_URL?.trim() || null,
