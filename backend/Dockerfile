@@ -11,6 +11,7 @@ RUN groupadd --system aquaspa && useradd --system --gid aquaspa --home-dir /home
     && mkdir -p /data/media \
     && chown -R aquaspa:aquaspa /data
 
+# requirements.lock pins the complete resolved Python environment, including transitive packages.
 COPY backend/requirements.lock /app/requirements.lock
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r /app/requirements.lock
