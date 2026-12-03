@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -131,13 +131,13 @@ async def test_parallel_requests_for_same_slot_create_exactly_one_booking() -> N
 
     async with SessionFactory() as session:
         count = await session.scalar(
-            select(Booking.id).where(
+            select(func.count(Booking.id)).where(
                 Booking.service_id == service_id,
                 Booking.start_at == slot,
                 Booking.status.in_(["pending", "confirmed"]),
             )
         )
-        assert count is not None
+        assert count == 1
 
 
 @pytest.mark.asyncio
