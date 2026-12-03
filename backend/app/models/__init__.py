@@ -20,9 +20,12 @@ from app.models.entities import (
     service_addons,
     service_rooms,
 )
+from app.models.security import AdminLoginAttempt, AdminSession
 
 __all__ = [
     "Addon",
+    "AdminLoginAttempt",
+    "AdminSession",
     "AdminUser",
     "AuditLog",
     "Base",
