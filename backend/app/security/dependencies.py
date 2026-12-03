@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -76,7 +76,7 @@ async def current_admin(
     return admin
 
 
-def require_role(*roles: str) -> Callable:
+def require_role(*roles: str) -> Callable[..., Awaitable[AdminUser]]:
     async def dependency(
         admin: Annotated[AdminUser, Depends(current_admin)],
     ) -> AdminUser:
