@@ -1,0 +1,897 @@
+"""Role-protected AQUASPA administration: resources, calendar, bookings and settings."""
+
+from __future__ import annotations
+
+import logging
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from sqlalchemy import delete, func, insert, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.database import get_session, immediate_session
+from app.models import (
+    Addon,
+    AdminUser,
+    AuditLog,
+    Booking,
+    BookingAddon,
+    Master,
+    MasterSchedule,
+    PromoVideo,
+    Room,
+    SalonSettings,
+    Service,
+    ServiceCategory,
+    TimeBlock,
+    Waitlist,
+    master_services,
+    service_addons,
+    service_rooms,
+)
+from app.schemas.api import (
+    AddonWrite,
+    BookingStatusPatch,
+    MasterWrite,
+    PromoVideoPatch,
+    RoomWrite,
+    SalonSettingsPatch,
+    ScheduleWrite,
+    ServiceWrite,
+    TimeBlockWrite,
+    WaitlistStatusPatch,
+)
+from app.security.dependencies import csrf_if_mutating, require_role
+from app.security.pii import mask_phone
+from app.services.bookings import BookingError, transition_booking_status
+from app.services.uploads import UploadError, remove_media, save_upload
+from app.services.waitlist import notify_waitlist_for_open_slot
+
+logger = logging.getLogger("aquaspa.admin")
+
+router = APIRouter(
+    prefix="/admin",
+    tags=["admin"],
+    dependencies=[
+        Depends(csrf_if_mutating),
+        Depends(require_role("owner", "manager")),
+    ],
+)
+
+VIDEO_SLOTS = {"hero_ambient", "reel_banya", "reel_hammam", "reel_thermal"}
+
+
+def _audit(
+    session: AsyncSession,
+    admin: AdminUser,
+    action: str,
+    entity: str,
+    entity_id: int | str | None,
+) -> None:
+    session.add(
+        AuditLog(
+            admin_id=admin.id,
+            action=action,
+            entity=entity,
+            entity_id=str(entity_id) if entity_id is not None else None,
+        )
+    )
+
+
+async def _replace_links(
+    session: AsyncSession,
+    table,
+    left_column,
+    left_id: int,
+    right_column,
+    right_ids: list[int],
+) -> None:
+    await session.execute(delete(table).where(left_column == left_id))
+    for right_id in sorted(set(right_ids)):
+        await session.execute(
+            insert(table).values({left_column.name: left_id, right_column.name: right_id})
+        )
+
+
+async def _service_dict(session: AsyncSession, service: Service) -> dict[str, object]:
+    room_ids = list(
+        (
+            await session.scalars(
+                select(service_rooms.c.room_id).where(
+                    service_rooms.c.service_id == service.id
+                )
+            )
+        ).all()
+    )
+    addon_ids = list(
+        (
+            await session.scalars(
+                select(service_addons.c.addon_id).where(
+                    service_addons.c.service_id == service.id
+                )
+            )
+        ).all()
+    )
+    return {
+        "id": service.id,
+        "category_id": service.category_id,
+        "slug": service.slug,
+        "title": service.title,
+        "short_desc": service.short_desc,
+        "description": service.description,
+        "duration_min": service.duration_min,
+        "buffer_min": service.buffer_min,
+        "price_minor": service.price_minor,
+        "requires_master": service.requires_master,
+        "min_lead_minutes": service.min_lead_minutes,
+        "is_featured": service.is_featured,
+        "is_active": service.is_active,
+        "sort_order": service.sort_order,
+        "room_ids": room_ids,
+        "addon_ids": addon_ids,
+    }
+
+
+def _pagination(page: int, page_size: int, total: int, items: list[dict]) -> dict:
+    return {"items": items, "page": page, "page_size": page_size, "total": total}
+
+
+async def _validate_service_relations(
+    session: AsyncSession, payload: ServiceWrite
+) -> None:
+    if await session.get(ServiceCategory, payload.category_id) is None:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "category_not_found", "message": "Категория не найдена"},
+        )
+    for room_id in payload.room_ids:
+        if await session.get(Room, room_id) is None:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "room_not_found", "message": f"Помещение {room_id} не найдено"},
+            )
+    for addon_id in payload.addon_ids:
+        if await session.get(Addon, addon_id) is None:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "addon_not_found", "message": f"Дополнение {addon_id} не найдено"},
+            )
+
+
+@router.get("/services")
+async def admin_services(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    total = int(await session.scalar(select(func.count(Service.id))) or 0)
+    rows = list(
+        (
+            await session.scalars(
+                select(Service)
+                .order_by(Service.sort_order, Service.id)
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            )
+        ).all()
+    )
+    items = [await _service_dict(session, row) for row in rows]
+    return _pagination(page, page_size, total, items)
+
+
+@router.post("/services", status_code=status.HTTP_201_CREATED)
+async def create_service(
+    payload: ServiceWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict:
+    await _validate_service_relations(session, payload)
+    values = payload.model_dump(exclude={"room_ids", "addon_ids"})
+    service = Service(**values)
+    session.add(service)
+    await session.flush()
+    await _replace_links(
+        session, service_rooms, service_rooms.c.service_id, service.id,
+        service_rooms.c.room_id, payload.room_ids,
+    )
+    await _replace_links(
+        session, service_addons, service_addons.c.service_id, service.id,
+        service_addons.c.addon_id, payload.addon_ids,
+    )
+    _audit(session, admin, "create", "service", service.id)
+    await session.commit()
+    await session.refresh(service)
+    return await _service_dict(session, service)
+
+
+@router.patch("/services/{service_id}")
+async def update_service(
+    service_id: int,
+    payload: ServiceWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict:
+    service = await session.get(Service, service_id)
+    if service is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Услуга не найдена"})
+    await _validate_service_relations(session, payload)
+    values = payload.model_dump(exclude={"room_ids", "addon_ids"})
+    for key, value in values.items():
+        setattr(service, key, value)
+    await _replace_links(
+        session, service_rooms, service_rooms.c.service_id, service.id,
+        service_rooms.c.room_id, payload.room_ids,
+    )
+    await _replace_links(
+        session, service_addons, service_addons.c.service_id, service.id,
+        service_addons.c.addon_id, payload.addon_ids,
+    )
+    _audit(session, admin, "update", "service", service.id)
+    await session.commit()
+    await session.refresh(service)
+    return await _service_dict(session, service)
+
+
+@router.delete("/services/{service_id}")
+async def deactivate_service(
+    service_id: int,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, str]:
+    service = await session.get(Service, service_id)
+    if service is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Услуга не найдена"})
+    service.is_active = False
+    _audit(session, admin, "deactivate", "service", service.id)
+    await session.commit()
+    return {"status": "ok"}
+
+
+@router.get("/rooms")
+async def admin_rooms(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    total = int(await session.scalar(select(func.count(Room.id))) or 0)
+    rows = list((await session.scalars(
+        select(Room).order_by(Room.id).offset((page - 1) * page_size).limit(page_size)
+    )).all())
+    items = [
+        {"id": row.id, "name": row.name, "zone_type": row.zone_type,
+         "temp_c": row.temp_c, "humidity_pct": row.humidity_pct,
+         "capacity": row.capacity, "is_active": row.is_active}
+        for row in rows
+    ]
+    return _pagination(page, page_size, total, items)
+
+
+@router.post("/rooms", status_code=status.HTTP_201_CREATED)
+async def create_room(
+    payload: RoomWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = Room(**payload.model_dump())
+    session.add(row)
+    await session.flush()
+    _audit(session, admin, "create", "room", row.id)
+    await session.commit()
+    await session.refresh(row)
+    return {"id": row.id, **payload.model_dump()}
+
+
+@router.patch("/rooms/{room_id}")
+async def update_room(
+    room_id: int,
+    payload: RoomWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = await session.get(Room, room_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Помещение не найдено"})
+    for key, value in payload.model_dump().items():
+        setattr(row, key, value)
+    _audit(session, admin, "update", "room", row.id)
+    await session.commit()
+    return {"id": row.id, **payload.model_dump()}
+
+
+@router.delete("/rooms/{room_id}")
+async def deactivate_room(
+    room_id: int,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, str]:
+    row = await session.get(Room, room_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Помещение не найдено"})
+    row.is_active = False
+    _audit(session, admin, "deactivate", "room", row.id)
+    await session.commit()
+    return {"status": "ok"}
+
+
+@router.get("/addons")
+async def admin_addons(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    total = int(await session.scalar(select(func.count(Addon.id))) or 0)
+    rows = list((await session.scalars(
+        select(Addon).order_by(Addon.id).offset((page - 1) * page_size).limit(page_size)
+    )).all())
+    items = [
+        {"id": row.id, "title": row.title, "price_minor": row.price_minor,
+         "extra_duration_min": row.extra_duration_min, "is_active": row.is_active}
+        for row in rows
+    ]
+    return _pagination(page, page_size, total, items)
+
+
+@router.post("/addons", status_code=status.HTTP_201_CREATED)
+async def create_addon(
+    payload: AddonWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = Addon(**payload.model_dump())
+    session.add(row)
+    await session.flush()
+    _audit(session, admin, "create", "addon", row.id)
+    await session.commit()
+    return {"id": row.id, **payload.model_dump()}
+
+
+@router.patch("/addons/{addon_id}")
+async def update_addon(
+    addon_id: int,
+    payload: AddonWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = await session.get(Addon, addon_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Дополнение не найдено"})
+    for key, value in payload.model_dump().items():
+        setattr(row, key, value)
+    _audit(session, admin, "update", "addon", row.id)
+    await session.commit()
+    return {"id": row.id, **payload.model_dump()}
+
+
+@router.delete("/addons/{addon_id}")
+async def deactivate_addon(
+    addon_id: int,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, str]:
+    row = await session.get(Addon, addon_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Дополнение не найдено"})
+    row.is_active = False
+    _audit(session, admin, "deactivate", "addon", row.id)
+    await session.commit()
+    return {"status": "ok"}
+
+
+@router.get("/masters")
+async def admin_masters(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    total = int(await session.scalar(select(func.count(Master.id))) or 0)
+    rows = list((await session.scalars(
+        select(Master).order_by(Master.id).offset((page - 1) * page_size).limit(page_size)
+    )).all())
+    items = []
+    for row in rows:
+        service_ids = list((await session.scalars(
+            select(master_services.c.service_id).where(master_services.c.master_id == row.id)
+        )).all())
+        items.append({
+            "id": row.id, "full_name": row.full_name, "specialty": row.specialty,
+            "experience_years": row.experience_years, "bio": row.bio,
+            "avatar_url": row.avatar_url, "is_active": row.is_active,
+            "service_ids": service_ids,
+        })
+    return _pagination(page, page_size, total, items)
+
+
+@router.post("/masters", status_code=status.HTTP_201_CREATED)
+async def create_master(
+    payload: MasterWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    values = payload.model_dump(exclude={"service_ids"})
+    row = Master(**values)
+    session.add(row)
+    await session.flush()
+    await _replace_links(
+        session, master_services, master_services.c.master_id, row.id,
+        master_services.c.service_id, payload.service_ids,
+    )
+    _audit(session, admin, "create", "master", row.id)
+    await session.commit()
+    return {"id": row.id, **values, "service_ids": payload.service_ids}
+
+
+@router.patch("/masters/{master_id}")
+async def update_master(
+    master_id: int,
+    payload: MasterWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = await session.get(Master, master_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Мастер не найден"})
+    values = payload.model_dump(exclude={"service_ids"})
+    for key, value in values.items():
+        setattr(row, key, value)
+    await _replace_links(
+        session, master_services, master_services.c.master_id, row.id,
+        master_services.c.service_id, payload.service_ids,
+    )
+    _audit(session, admin, "update", "master", row.id)
+    await session.commit()
+    return {"id": row.id, **values, "service_ids": payload.service_ids}
+
+
+@router.delete("/masters/{master_id}")
+async def deactivate_master(
+    master_id: int,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, str]:
+    row = await session.get(Master, master_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Мастер не найден"})
+    row.is_active = False
+    _audit(session, admin, "deactivate", "master", row.id)
+    await session.commit()
+    return {"status": "ok"}
+
+
+@router.get("/schedules")
+async def admin_schedules(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    master_id: int | None = Query(default=None, ge=1),
+) -> list[dict[str, object]]:
+    statement = select(MasterSchedule)
+    if master_id is not None:
+        statement = statement.where(MasterSchedule.master_id == master_id)
+    rows = list((await session.scalars(statement.order_by(
+        MasterSchedule.master_id, MasterSchedule.weekday
+    ))).all())
+    return [
+        {"id": row.id, "master_id": row.master_id, "weekday": row.weekday,
+         "start_time": row.start_time.isoformat(), "end_time": row.end_time.isoformat()}
+        for row in rows
+    ]
+
+
+@router.post("/schedules", status_code=status.HTTP_201_CREATED)
+async def create_schedule(
+    payload: ScheduleWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    if await session.get(Master, payload.master_id) is None:
+        raise HTTPException(status_code=404, detail={"code": "master_not_found", "message": "Мастер не найден"})
+    row = MasterSchedule(**payload.model_dump())
+    session.add(row)
+    await session.flush()
+    _audit(session, admin, "create", "master_schedule", row.id)
+    await session.commit()
+    return {"id": row.id, **payload.model_dump()}
+
+
+@router.patch("/schedules/{schedule_id}")
+async def update_schedule(
+    schedule_id: int,
+    payload: ScheduleWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = await session.get(MasterSchedule, schedule_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "График не найден"})
+    for key, value in payload.model_dump().items():
+        setattr(row, key, value)
+    _audit(session, admin, "update", "master_schedule", row.id)
+    await session.commit()
+    return {"id": row.id, **payload.model_dump()}
+
+
+@router.delete("/schedules/{schedule_id}")
+async def delete_schedule(
+    schedule_id: int,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, str]:
+    row = await session.get(MasterSchedule, schedule_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "График не найден"})
+    await session.delete(row)
+    _audit(session, admin, "delete", "master_schedule", schedule_id)
+    await session.commit()
+    return {"status": "ok"}
+
+
+@router.get("/time-blocks")
+async def admin_time_blocks(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> list[dict[str, object]]:
+    statement = select(TimeBlock)
+    zone = ZoneInfo(settings.salon_timezone)
+    if date_from:
+        statement = statement.where(TimeBlock.start_at >= datetime.combine(date_from, time.min, zone).astimezone(UTC))
+    if date_to:
+        statement = statement.where(TimeBlock.start_at < datetime.combine(date_to + timedelta(days=1), time.min, zone).astimezone(UTC))
+    rows = list((await session.scalars(statement.order_by(TimeBlock.start_at))).all())
+    return [
+        {"id": row.id, "master_id": row.master_id, "room_id": row.room_id,
+         "start_at": row.start_at, "end_at": row.end_at, "reason": row.reason}
+        for row in rows
+    ]
+
+
+@router.post("/time-blocks", status_code=status.HTTP_201_CREATED)
+async def create_time_block(
+    payload: TimeBlockWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    if payload.master_id is not None and await session.get(Master, payload.master_id) is None:
+        raise HTTPException(status_code=404, detail={"code": "master_not_found", "message": "Мастер не найден"})
+    if payload.room_id is not None and await session.get(Room, payload.room_id) is None:
+        raise HTTPException(status_code=404, detail={"code": "room_not_found", "message": "Помещение не найдено"})
+    row = TimeBlock(**payload.model_dump())
+    session.add(row)
+    await session.flush()
+    _audit(session, admin, "create", "time_block", row.id)
+    await session.commit()
+    return {"id": row.id, **payload.model_dump()}
+
+
+@router.patch("/time-blocks/{block_id}")
+async def update_time_block(
+    block_id: int,
+    payload: TimeBlockWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = await session.get(TimeBlock, block_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Блокировка не найдена"})
+    for key, value in payload.model_dump().items():
+        setattr(row, key, value)
+    _audit(session, admin, "update", "time_block", row.id)
+    await session.commit()
+    return {"id": row.id, **payload.model_dump()}
+
+
+@router.delete("/time-blocks/{block_id}")
+async def delete_time_block(
+    block_id: int,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, str]:
+    row = await session.get(TimeBlock, block_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Блокировка не найдена"})
+    await session.delete(row)
+    _audit(session, admin, "delete", "time_block", block_id)
+    await session.commit()
+    return {"status": "ok"}
+
+
+@router.get("/bookings")
+async def admin_bookings(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    date_from: date | None = None,
+    date_to: date | None = None,
+    booking_status: str | None = Query(default=None, alias="status"),
+    master_id: int | None = Query(default=None, ge=1),
+    room_id: int | None = Query(default=None, ge=1),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    statement = (
+        select(Booking, Service.title, Room.name, Master.full_name)
+        .join(Service, Service.id == Booking.service_id)
+        .join(Room, Room.id == Booking.room_id)
+        .outerjoin(Master, Master.id == Booking.master_id)
+    )
+    count_statement = select(func.count(Booking.id))
+    zone = ZoneInfo(settings.salon_timezone)
+    if date_from:
+        start_utc = datetime.combine(date_from, time.min, zone).astimezone(UTC)
+        statement = statement.where(Booking.start_at >= start_utc)
+        count_statement = count_statement.where(Booking.start_at >= start_utc)
+    if date_to:
+        end_utc = datetime.combine(date_to + timedelta(days=1), time.min, zone).astimezone(UTC)
+        statement = statement.where(Booking.start_at < end_utc)
+        count_statement = count_statement.where(Booking.start_at < end_utc)
+    if booking_status:
+        statement = statement.where(Booking.status == booking_status)
+        count_statement = count_statement.where(Booking.status == booking_status)
+    if master_id is not None:
+        statement = statement.where(Booking.master_id == master_id)
+        count_statement = count_statement.where(Booking.master_id == master_id)
+    if room_id is not None:
+        statement = statement.where(Booking.room_id == room_id)
+        count_statement = count_statement.where(Booking.room_id == room_id)
+    total = int(await session.scalar(count_statement) or 0)
+    result = await session.execute(
+        statement.order_by(Booking.start_at.desc())
+        .offset((page - 1) * page_size).limit(page_size)
+    )
+    items = []
+    for booking, service_title, room_name, master_name in result.all():
+        items.append({
+            "id": booking.id, "code": booking.code, "service_title": service_title,
+            "master_name": master_name, "room_name": room_name,
+            "guest_name": booking.guest_name, "guest_phone": mask_phone(booking.guest_phone),
+            "start_at": booking.start_at, "end_at": booking.end_at,
+            "duration_min": booking.duration_min, "price_minor": booking.price_minor,
+            "status": booking.status, "hold_expires_at": booking.hold_expires_at,
+        })
+    return _pagination(page, page_size, total, items)
+
+
+@router.get("/bookings/{booking_id}")
+async def admin_booking_detail(
+    booking_id: int,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    booking = await session.get(Booking, booking_id)
+    if booking is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Бронь не найдена"})
+    service = await session.get(Service, booking.service_id)
+    room = await session.get(Room, booking.room_id)
+    master = await session.get(Master, booking.master_id) if booking.master_id else None
+    addons = list((await session.scalars(
+        select(BookingAddon).where(BookingAddon.booking_id == booking.id)
+    )).all())
+    return {
+        "id": booking.id, "code": booking.code,
+        "service_title": service.title if service else None,
+        "master_name": master.full_name if master else None,
+        "room_name": room.name if room else None,
+        "guest_name": booking.guest_name, "guest_phone": booking.guest_phone,
+        "guest_email": booking.guest_email, "start_at": booking.start_at,
+        "end_at": booking.end_at, "end_with_buffer": booking.end_with_buffer,
+        "duration_min": booking.duration_min, "price_minor": booking.price_minor,
+        "status": booking.status, "hold_expires_at": booking.hold_expires_at,
+        "health_notes": booking.health_notes,
+        "contraindications_ack": booking.contraindications_ack,
+        "personal_data_consent": booking.personal_data_consent,
+        "consent_at": booking.consent_at, "policy_version": booking.policy_version,
+        "addons": [
+            {"title": row.title, "price_minor": row.price_minor,
+             "extra_duration_min": row.extra_duration_min}
+            for row in addons
+        ],
+    }
+
+
+@router.patch("/bookings/{booking_id}/status")
+async def patch_booking_status(
+    booking_id: int,
+    payload: BookingStatusPatch,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+) -> dict[str, str]:
+    released: tuple[int, datetime, int | None] | None = None
+    async with immediate_session() as session:
+        booking = await session.get(Booking, booking_id)
+        if booking is None:
+            raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Бронь не найдена"})
+        previous_status = booking.status
+        try:
+            await transition_booking_status(session, booking, payload.status)
+        except BookingError as exc:
+            raise HTTPException(status_code=409, detail={"code": "invalid_status_transition", "message": str(exc)}) from exc
+        if payload.status in {"cancelled", "expired"}:
+            released = (booking.service_id, booking.start_at, booking.master_id)
+        _audit(session, admin, f"status:{previous_status}->{payload.status}", "booking", booking.id)
+        result = {"code": booking.code, "status": booking.status}
+    if released:
+        await notify_waitlist_for_open_slot(*released)
+    return result
+
+
+@router.get("/waitlist")
+async def admin_waitlist(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    waitlist_status: str | None = Query(default=None, alias="status"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    statement = select(Waitlist)
+    count_statement = select(func.count(Waitlist.id))
+    if waitlist_status:
+        statement = statement.where(Waitlist.status == waitlist_status)
+        count_statement = count_statement.where(Waitlist.status == waitlist_status)
+    total = int(await session.scalar(count_statement) or 0)
+    rows = list((await session.scalars(
+        statement.order_by(Waitlist.created_at.desc())
+        .offset((page - 1) * page_size).limit(page_size)
+    )).all())
+    items = [
+        {"id": row.id, "service_id": row.service_id, "master_id": row.master_id,
+         "desired_date": row.desired_date, "time_from": row.time_from,
+         "time_to": row.time_to, "guest_name": row.guest_name,
+         "guest_phone": mask_phone(row.guest_phone), "guest_email": row.guest_email,
+         "status": row.status, "created_at": row.created_at}
+        for row in rows
+    ]
+    return _pagination(page, page_size, total, items)
+
+
+@router.patch("/waitlist/{entry_id}")
+async def patch_waitlist(
+    entry_id: int,
+    payload: WaitlistStatusPatch,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = await session.get(Waitlist, entry_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Заявка не найдена"})
+    allowed = {
+        "waiting": {"notified", "booked", "expired"},
+        "notified": {"waiting", "booked", "expired"},
+        "booked": set(),
+        "expired": {"waiting"},
+    }
+    if payload.status != row.status and payload.status not in allowed[row.status]:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "invalid_status_transition", "message": "Недопустимый переход статуса заявки"},
+        )
+    row.status = payload.status
+    _audit(session, admin, f"status:{payload.status}", "waitlist", row.id)
+    await session.commit()
+    return {"id": row.id, "status": row.status}
+
+
+@router.get("/promo-videos")
+async def admin_promo_videos(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> list[dict[str, object]]:
+    rows = list((await session.scalars(
+        select(PromoVideo).order_by(PromoVideo.sort_order, PromoVideo.id)
+    )).all())
+    return [
+        {"slot_key": row.slot_key, "title": row.title, "subtitle": row.subtitle,
+         "video_url": f"/media/{row.video_url}" if row.video_url else None,
+         "webm_url": f"/media/{row.webm_url}" if row.webm_url else None,
+         "poster_url": f"/media/{row.poster_url}" if row.poster_url else None,
+         "duration_sec": row.duration_sec, "is_active": row.is_active,
+         "sort_order": row.sort_order}
+        for row in rows
+    ]
+
+
+@router.post("/promo-videos/{slot_key}/upload")
+async def upload_promo_media(
+    slot_key: str,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    file: UploadFile = File(...),
+    kind: Literal["video", "poster"] = Query(default="video"),
+) -> dict[str, object]:
+    if slot_key not in VIDEO_SLOTS:
+        raise HTTPException(status_code=404, detail={"code": "slot_not_found", "message": "Видеослот не найден"})
+    row = await session.scalar(select(PromoVideo).where(PromoVideo.slot_key == slot_key))
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "slot_not_found", "message": "Видеослот не найден"})
+    try:
+        relative_path = await save_upload(file, kind)
+    except UploadError as exc:
+        raise HTTPException(status_code=415, detail={"code": "upload_rejected", "message": str(exc)}) from exc
+    old_path: str | None
+    if kind == "poster":
+        old_path = row.poster_url
+        row.poster_url = relative_path
+    elif Path(relative_path).suffix == ".webm":
+        old_path = row.webm_url
+        row.webm_url = relative_path
+    else:
+        old_path = row.video_url
+        row.video_url = relative_path
+    _audit(session, admin, f"upload:{kind}", "promo_video", slot_key)
+    await session.commit()
+    await remove_media(old_path)
+    return {"slot_key": slot_key, "kind": kind, "path": relative_path}
+
+
+@router.patch("/promo-videos/{slot_key}")
+async def patch_promo_video(
+    slot_key: str,
+    payload: PromoVideoPatch,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    if slot_key not in VIDEO_SLOTS:
+        raise HTTPException(status_code=404, detail={"code": "slot_not_found", "message": "Видеослот не найден"})
+    row = await session.scalar(select(PromoVideo).where(PromoVideo.slot_key == slot_key))
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "slot_not_found", "message": "Видеослот не найден"})
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(row, key, value)
+    _audit(session, admin, "update", "promo_video", slot_key)
+    await session.commit()
+    return {"slot_key": row.slot_key, "title": row.title, "subtitle": row.subtitle,
+            "is_active": row.is_active, "sort_order": row.sort_order}
+
+
+@router.get("/settings")
+async def get_salon_settings(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = await session.get(SalonSettings, 1)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "settings_missing", "message": "Настройки салона не созданы"})
+    return {
+        "currency": row.currency, "salon_timezone": row.salon_timezone,
+        "working_hours": row.working_hours, "slot_step_min": row.slot_step_min,
+        "booking_horizon_days": row.booking_horizon_days,
+        "pending_ttl_minutes": row.pending_ttl_minutes,
+        "cancel_before_hours": row.cancel_before_hours, "auto_confirm": row.auto_confirm,
+    }
+
+
+@router.patch("/settings")
+async def patch_salon_settings(
+    payload: SalonSettingsPatch,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = await session.get(SalonSettings, 1)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "settings_missing", "message": "Настройки салона не созданы"})
+    values = payload.model_dump(exclude_unset=True)
+    if "salon_timezone" in values:
+        try:
+            ZoneInfo(values["salon_timezone"])
+        except ZoneInfoNotFoundError as exc:
+            raise HTTPException(status_code=422, detail={"code": "invalid_timezone", "message": "Неизвестная таймзона"}) from exc
+    if "currency" in values:
+        values["currency"] = values["currency"].upper()
+    for key, value in values.items():
+        setattr(row, key, value)
+    _audit(session, admin, "update", "salon_settings", row.id)
+    await session.commit()
+    return await get_salon_settings(session)
+
+
+@router.get("/audit-log")
+async def admin_audit_log(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    total = int(await session.scalar(select(func.count(AuditLog.id))) or 0)
+    rows = list((await session.scalars(
+        select(AuditLog).order_by(AuditLog.created_at.desc())
+        .offset((page - 1) * page_size).limit(page_size)
+    )).all())
+    items = [
+        {"id": row.id, "admin_id": row.admin_id, "action": row.action,
+         "entity": row.entity, "entity_id": row.entity_id, "created_at": row.created_at}
+        for row in rows
+    ]
+    return _pagination(page, page_size, total, items)
