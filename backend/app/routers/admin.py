@@ -727,8 +727,12 @@ async def patch_booking_status(
     if released:
         try:
             await notify_waitlist_for_open_slot(*released)
-        except Exception:
-            logger.exception("waitlist_notification_failed booking_id=%s", booking_id)
+        except Exception as exc:
+            logger.error(
+                "waitlist_notification_failed booking_id=%s error_type=%s",
+                booking_id,
+                type(exc).__name__,
+            )
     return result
 
 
