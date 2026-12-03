@@ -101,11 +101,14 @@ export function BookingPage() {
     const queryDate = searchParams.get("date");
     return {
       ...stored,
+      masterId: searchParams.get("master_id")
+        ? Number(searchParams.get("master_id"))
+        : stored.masterId,
       date: queryDate && /^\d{4}-\d{2}-\d{2}$/.test(queryDate) ? queryDate : stored.date
     };
   });
   const [guest, setGuest] = useState<BookingGuest>(initialGuest);
-  const [selectedStart, setSelectedStart] = useState("");
+  const [selectedStart, setSelectedStart] = useState(draft.selectedStart);
   const [result, setResult] = useState<BookingCreated | null>(null);
   const [formError, setFormError] = useState("");
   const idempotencyKey = useRef<string | null>(null);
@@ -129,6 +132,18 @@ export function BookingPage() {
   useEffect(() => {
     saveBookingDraft(draft);
   }, [draft]);
+
+  useEffect(() => {
+    const preferredTime = searchParams.get("time");
+    if (!preferredTime || selectedStart || !availabilityQuery.data) return;
+    const matchingSlot = availabilityQuery.data.slots.find(
+      (slot) => formatSlotTime(slot.start_at, availabilityQuery.data.timezone) === preferredTime
+    );
+    if (matchingSlot) {
+      setSelectedStart(matchingSlot.start_at);
+      setDraft((current) => ({ ...current, selectedStart: matchingSlot.start_at }));
+    }
+  }, [availabilityQuery.data, searchParams, selectedStart]);
 
   const service = services.find((item) => item.id === draft.serviceId);
   const mastersQuery = useQuery({
@@ -194,6 +209,7 @@ export function BookingPage() {
       serviceId: nextService.id,
       addonIds: [],
       masterId: null,
+      selectedStart: "",
       step: 1
     }));
     setSelectedStart("");
@@ -378,7 +394,10 @@ export function BookingPage() {
                         <select
                           value={draft.masterId === null ? "any" : String(draft.masterId)}
                           onChange={(event) => {
-                            updateDraft({ masterId: event.target.value === "any" ? null : Number(event.target.value) });
+                            updateDraft({
+                              masterId: event.target.value === "any" ? null : Number(event.target.value),
+                              selectedStart: ""
+                            });
                             setSelectedStart("");
                           }}
                         >
@@ -397,7 +416,7 @@ export function BookingPage() {
                         max={maximumDate}
                         value={draft.date}
                         onChange={(event) => {
-                          updateDraft({ date: event.target.value });
+                          updateDraft({ date: event.target.value, selectedStart: "" });
                           setSelectedStart("");
                         }}
                         required
@@ -426,7 +445,10 @@ export function BookingPage() {
                                 slot={slot}
                                 timezone={availabilityQuery.data.timezone}
                                 selected={selectedStart === slot.start_at}
-                                onSelect={() => setSelectedStart(slot.start_at)}
+                                onSelect={() => {
+                                  setSelectedStart(slot.start_at);
+                                  updateDraft({ selectedStart: slot.start_at });
+                                }}
                               />
                             ))}
                           </div>
