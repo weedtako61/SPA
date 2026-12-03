@@ -273,7 +273,13 @@ async def get_booking_for_ics(
 
 
 def _ics_escape(value: str) -> str:
-    return value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+    return (
+        value.replace("\\", "\\\\")
+        .replace("\r", "\\n")
+        .replace("\n", "\\n")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+    )
 
 
 def build_ics(booking: Booking, service_title: str) -> str:
