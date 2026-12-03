@@ -41,22 +41,24 @@ async def resolve_service_and_addons(
     if len(set(addon_ids)) != len(addon_ids):
         raise AvailabilityError("Повторяющиеся дополнения недопустимы")
 
-    compatible_rows = list(
-        (
-            await session.scalars(
-                select(Addon)
-                .join(service_addons, service_addons.c.addon_id == Addon.id)
-                .where(
-                    service_addons.c.service_id == service_id,
-                    Addon.is_active.is_(True),
-                    Addon.id.in_(addon_ids) if addon_ids else True,
+    compatible_rows: list[Addon] = []
+    if addon_ids:
+        compatible_rows = list(
+            (
+                await session.scalars(
+                    select(Addon)
+                    .join(service_addons, service_addons.c.addon_id == Addon.id)
+                    .where(
+                        service_addons.c.service_id == service_id,
+                        Addon.is_active.is_(True),
+                        Addon.id.in_(addon_ids),
+                    )
+                    .order_by(Addon.id)
                 )
-                .order_by(Addon.id)
-            )
-        ).all()
-    )
-    if len(compatible_rows) != len(addon_ids):
-        raise AvailabilityError("Одно или несколько дополнений не подходят к услуге")
+            ).all()
+        )
+        if len(compatible_rows) != len(addon_ids):
+            raise AvailabilityError("Одно или несколько дополнений не подходят к услуге")
 
     duration = service.duration_min + sum(row.extra_duration_min for row in compatible_rows)
     price = service.price_minor + sum(row.price_minor for row in compatible_rows)
