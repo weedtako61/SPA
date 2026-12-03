@@ -99,6 +99,24 @@ jobs:
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
+  backend-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.lock
+      - name: Run backend tests on Windows
+        working-directory: backend
+        env:
+          APP_ENV: test
+          SECRET_KEY: test-only-secret-key-that-is-long-enough
+          COOKIE_SECURE: "false"
+        run: python -m pytest
+
   containers:
     runs-on: ubuntu-latest
     timeout-minutes: 35
