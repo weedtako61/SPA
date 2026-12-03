@@ -81,6 +81,7 @@ describe("booking steps and draft", () => {
       addonIds: [1],
       masterId: null,
       date: "2027-01-01",
+      selectedStart: "2027-01-01T07:00:00Z",
       step: 2
     });
     expect(loadBookingDraft()).toEqual({
@@ -88,6 +89,7 @@ describe("booking steps and draft", () => {
       addonIds: [1],
       masterId: null,
       date: "2027-01-01",
+      selectedStart: "2027-01-01T07:00:00Z",
       step: 2
     });
     clearBookingDraft();
