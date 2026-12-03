@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import Column, Table, delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -84,10 +84,10 @@ def _audit(
 
 async def _replace_links(
     session: AsyncSession,
-    table,
-    left_column,
+    table: Table,
+    left_column: Column,
     left_id: int,
-    right_column,
+    right_column: Column,
     right_ids: list[int],
 ) -> None:
     await session.execute(delete(table).where(left_column == left_id))
@@ -136,7 +136,9 @@ async def _service_dict(session: AsyncSession, service: Service) -> dict[str, ob
     }
 
 
-def _pagination(page: int, page_size: int, total: int, items: list[dict]) -> dict:
+def _pagination(
+    page: int, page_size: int, total: int, items: list[dict[str, object]]
+) -> dict[str, object]:
     return {"items": items, "page": page, "page_size": page_size, "total": total}
 
 
@@ -405,12 +407,26 @@ async def admin_masters(
     return _pagination(page, page_size, total, items)
 
 
+async def _validate_master_services(
+    session: AsyncSession,
+    payload: MasterWrite,
+) -> None:
+    for service_id in payload.service_ids:
+        service = await session.get(Service, service_id)
+        if service is None:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "service_not_found", "message": f"Услуга {service_id} не найдена"},
+            )
+
+
 @router.post("/masters", status_code=status.HTTP_201_CREATED)
 async def create_master(
     payload: MasterWrite,
     admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, object]:
+    await _validate_master_services(session, payload)
     values = payload.model_dump(exclude={"service_ids"})
     row = Master(**values)
     session.add(row)
@@ -434,6 +450,7 @@ async def update_master(
     row = await session.get(Master, master_id)
     if row is None:
         raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Мастер не найден"})
+    await _validate_master_services(session, payload)
     values = payload.model_dump(exclude={"service_ids"})
     for key, value in values.items():
         setattr(row, key, value)
@@ -708,7 +725,10 @@ async def patch_booking_status(
         _audit(session, admin, f"status:{previous_status}->{payload.status}", "booking", booking.id)
         result = {"code": booking.code, "status": booking.status}
     if released:
-        await notify_waitlist_for_open_slot(*released)
+        try:
+            await notify_waitlist_for_open_slot(*released)
+        except Exception:
+            logger.exception("waitlist_notification_failed booking_id=%s", booking_id)
     return result
 
 
@@ -857,7 +877,7 @@ async def get_salon_settings(
 @router.patch("/settings")
 async def patch_salon_settings(
     payload: SalonSettingsPatch,
-    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    admin: Annotated[AdminUser, Depends(require_role("owner"))],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, object]:
     row = await session.get(SalonSettings, 1)
