@@ -411,3 +411,35 @@ async def test_master_conflict_blocks_second_available_room(db_session: AsyncSes
     )
     start_times = {slot["start_at"].astimezone(zone).strftime("%H:%M") for slot in slots}
     assert "10:00" not in start_times
+
+
+@pytest.mark.asyncio
+async def test_guest_can_cancel_only_with_secret_token() -> None:
+    async with SessionFactory() as session:
+        service = await find_service(session, "kedrovaya-sauna")
+        assert service is not None
+        slots = await calculate_availability(session, service.id, future_salon_date())
+        assert slots
+        service_id = service.id
+        start_at = slots[0]["start_at"]
+
+    result = await create_booking(
+        service_id=service_id,
+        start_at=start_at,
+        master_id=None,
+        addon_ids=[],
+        guest_name="Гость для отмены",
+        guest_phone="+79991234569",
+        guest_email=None,
+        health_notes=None,
+        contraindications_ack=True,
+        personal_data_consent=True,
+        idempotency_key="guest-cancel-key-001",
+    )
+
+    from app.services.bookings import cancel_booking
+
+    with pytest.raises(BookingError):
+        await cancel_booking(result["code"], "wrong-secret-token")
+    cancelled = await cancel_booking(result["code"], result["cancel_token"])
+    assert cancelled["status"] == "cancelled"
