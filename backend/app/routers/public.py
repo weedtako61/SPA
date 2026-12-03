@@ -31,7 +31,6 @@ from app.schemas.api import (
     BookingCreate,
     BookingCreated,
     BookingPublicRead,
-    MasterRead,
     PromoVideoRead,
     ServiceRead,
     WaitlistCreate,
