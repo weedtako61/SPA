@@ -218,6 +218,7 @@ async def get_public_booking(
     master = None
     if booking.master_id is not None:
         master = await session.get(Master, booking.master_id)
+    salon = await session.get(SalonSettings, 1)
     return {
         "code": booking.code,
         "status": booking.status,
@@ -226,7 +227,7 @@ async def get_public_booking(
         "end_at": booking.end_at,
         "duration_min": booking.duration_min,
         "price_minor": booking.price_minor,
-        "currency": (await session.get(SalonSettings, 1)).currency,
+        "currency": salon.currency if salon else settings.currency,
         "room_name": room.name if room else "Помещение",
         "master_name": master.full_name if master else None,
     }
