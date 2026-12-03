@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.config import settings
 from app.models import (
@@ -72,7 +73,7 @@ async def _salon_settings(session: AsyncSession) -> SalonSettings:
     return salon
 
 
-def _active_booking_predicate(now_utc: datetime):
+def _active_booking_predicate(now_utc: datetime) -> ColumnElement[bool]:
     return or_(
         Booking.status == "confirmed",
         and_(Booking.status == "pending", Booking.hold_expires_at > now_utc),
