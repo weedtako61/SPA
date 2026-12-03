@@ -366,3 +366,48 @@ async def test_phone_cannot_hold_more_than_three_active_future_bookings() -> Non
             personal_data_consent=True,
             idempotency_key="phone-limit-key-0004",
         )
+
+
+@pytest.mark.asyncio
+async def test_master_conflict_blocks_second_available_room(db_session: AsyncSession) -> None:
+    service = await find_service(db_session, "russkaya-banya-s-pareniem")
+    master = await db_session.scalar(
+        select(Master).where(Master.full_name == "Александр Волков")
+    )
+    room = await db_session.scalar(
+        select(Room).where(Room.name == "Парная № 1")
+    )
+    assert service is not None and master is not None and room is not None
+
+    day = future_salon_date()
+    zone = ZoneInfo(settings.salon_timezone)
+    start = datetime.combine(day, time(10, 0), zone).astimezone(UTC)
+    end = start + timedelta(minutes=90)
+    db_session.add(
+        Booking(
+            code="AQ-MASTER1",
+            service_id=service.id,
+            master_id=master.id,
+            room_id=room.id,
+            guest_name="Занятый мастер",
+            guest_phone="+79991230004",
+            start_at=start,
+            end_at=end,
+            end_with_buffer=end + timedelta(minutes=30),
+            duration_min=90,
+            price_minor=service.price_minor,
+            status="confirmed",
+            token_hash="3" * 64,
+            contraindications_ack=True,
+            personal_data_consent=True,
+            consent_at=utc_now(),
+            policy_version=settings.policy_version,
+        )
+    )
+    await db_session.commit()
+
+    slots = await calculate_availability(
+        db_session, service.id, day, master_id=master.id
+    )
+    start_times = {slot["start_at"].astimezone(zone).strftime("%H:%M") for slot in slots}
+    assert "10:00" not in start_times
