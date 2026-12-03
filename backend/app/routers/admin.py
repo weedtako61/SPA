@@ -169,7 +169,7 @@ async def admin_services(
     session: Annotated[AsyncSession, Depends(get_session)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-) -> dict:
+) -> dict[str, object]:
     total = int(await session.scalar(select(func.count(Service.id))) or 0)
     rows = list(
         (
@@ -190,7 +190,7 @@ async def create_service(
     payload: ServiceWrite,
     admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
     session: Annotated[AsyncSession, Depends(get_session)],
-) -> dict:
+) -> dict[str, object]:
     await _validate_service_relations(session, payload)
     values = payload.model_dump(exclude={"room_ids", "addon_ids"})
     service = Service(**values)
@@ -216,7 +216,7 @@ async def update_service(
     payload: ServiceWrite,
     admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
     session: Annotated[AsyncSession, Depends(get_session)],
-) -> dict:
+) -> dict[str, object]:
     service = await session.get(Service, service_id)
     if service is None:
         raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Услуга не найдена"})
@@ -258,7 +258,7 @@ async def admin_rooms(
     session: Annotated[AsyncSession, Depends(get_session)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-) -> dict:
+) -> dict[str, object]:
     total = int(await session.scalar(select(func.count(Room.id))) or 0)
     rows = list((await session.scalars(
         select(Room).order_by(Room.id).offset((page - 1) * page_size).limit(page_size)
@@ -324,7 +324,7 @@ async def admin_addons(
     session: Annotated[AsyncSession, Depends(get_session)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-) -> dict:
+) -> dict[str, object]:
     total = int(await session.scalar(select(func.count(Addon.id))) or 0)
     rows = list((await session.scalars(
         select(Addon).order_by(Addon.id).offset((page - 1) * page_size).limit(page_size)
@@ -388,7 +388,7 @@ async def admin_masters(
     session: Annotated[AsyncSession, Depends(get_session)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-) -> dict:
+) -> dict[str, object]:
     total = int(await session.scalar(select(func.count(Master.id))) or 0)
     rows = list((await session.scalars(
         select(Master).order_by(Master.id).offset((page - 1) * page_size).limit(page_size)
@@ -670,7 +670,7 @@ async def admin_bookings(
     room_id: int | None = Query(default=None, ge=1),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-) -> dict:
+) -> dict[str, object]:
     statement = (
         select(Booking, Service.title, Room.name, Master.full_name)
         .join(Service, Service.id == Booking.service_id)
@@ -794,7 +794,7 @@ async def admin_waitlist(
     waitlist_status: str | None = Query(default=None, alias="status"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-) -> dict:
+) -> dict[str, object]:
     statement = select(Waitlist)
     count_statement = select(func.count(Waitlist.id))
     if waitlist_status:
@@ -964,7 +964,7 @@ async def admin_audit_log(
     session: Annotated[AsyncSession, Depends(get_session)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-) -> dict:
+) -> dict[str, object]:
     total = int(await session.scalar(select(func.count(AuditLog.id))) or 0)
     rows = list((await session.scalars(
         select(AuditLog).order_by(AuditLog.created_at.desc())
