@@ -3,18 +3,21 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
 
 class Settings(BaseSettings):
     """Runtime settings. Production secrets must be supplied through the environment."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
@@ -57,7 +60,10 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_secrets(self) -> Settings:
         if self.app_env == "production":
-            if len(self.secret_key) < 32 or self.secret_key.startswith("development-"):
+            if (
+                len(self.secret_key) < 32
+                or self.secret_key.startswith(("development-", "replace-this"))
+            ):
                 raise ValueError("Production SECRET_KEY must be a random value of 32+ characters")
             if any(not origin.startswith("https://") for origin in self.cors_origins):
                 raise ValueError("Production CORS_ORIGINS must contain HTTPS origins only")
