@@ -55,23 +55,9 @@ async def login_admin(
                 429,
             )
         else:
-            if attempt is None:
-                attempt = AdminLoginAttempt(
-                    identity_hash=identity,
-                    failed_count=0,
-                    window_started_at=now,
-                    locked_until=None,
-                )
-                session.add(attempt)
-            elif now - attempt.window_started_at > timedelta(minutes=15):
-                attempt.failed_count = 0
-                attempt.window_started_at = now
-                attempt.locked_until = None
-
             admin = await session.scalar(
                 select(AdminUser).where(AdminUser.email == normalized_email)
             )
-            valid_password = False
             try:
                 valid_password = password_hasher.verify(
                     admin.password_hash if admin else _DUMMY_PASSWORD_HASH,
@@ -81,6 +67,21 @@ async def login_admin(
                 valid_password = False
 
             if admin is None or not valid_password or not admin.is_active:
+                if attempt is None:
+                    attempt = AdminLoginAttempt(
+                        identity_hash=identity,
+                        failed_count=0,
+                        window_started_at=now,
+                        locked_until=None,
+                    )
+                    session.add(attempt)
+                elif now - attempt.window_started_at > timedelta(
+                    minutes=settings.login_lockout_minutes
+                ):
+                    attempt.failed_count = 0
+                    attempt.window_started_at = now
+                    attempt.locked_until = None
+
                 attempt.failed_count += 1
                 if attempt.failed_count >= settings.login_lockout_threshold:
                     attempt.locked_until = now + timedelta(
@@ -93,11 +94,8 @@ async def login_admin(
                 else:
                     failure = AuthenticationError("Неверный email или пароль", 401)
             else:
-                await session.execute(
-                    delete(AdminLoginAttempt).where(
-                        AdminLoginAttempt.identity_hash == identity
-                    )
-                )
+                if attempt is not None:
+                    await session.delete(attempt)
                 session_id = str(uuid4())
                 pair = create_token_pair(admin.id, admin.role, session_id)
                 session.add(
@@ -118,7 +116,6 @@ async def login_admin(
     if result is None:
         raise AuthenticationError("Не удалось создать сессию", 500)
     return result
-
 
 async def rotate_refresh_session(refresh_token: str) -> tuple[AdminUser, dict[str, object]]:
     try:
