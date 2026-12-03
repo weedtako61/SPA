@@ -87,6 +87,17 @@ jobs:
           SECRET_KEY: test-only-secret-key-that-is-long-enough
           COOKIE_SECURE: "false"
         run: pytest
+      - name: Commit resolved Python dependency lock
+        if: github.event_name == 'push'
+        run: |
+          pip freeze --all > backend/requirements.lock
+          git add backend/requirements.lock
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: pin resolved Python dependencies"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
 
   containers:
     runs-on: ubuntu-latest
@@ -94,6 +105,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Validate Compose configuration
+        env:
+          SECRET_KEY: ci-only-secret-key-with-more-than-32-characters
+          PUBLIC_ORIGIN: https://aquaspa.example
+          PUBLIC_WEB_URL: https://aquaspa.example
+        run: docker compose config --quiet
       - name: Build API image
         uses: docker/build-push-action@v6
         with:
