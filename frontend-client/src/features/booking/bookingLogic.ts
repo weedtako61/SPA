@@ -74,7 +74,7 @@ export function saveBookingDraft(draft: BookingDraft): void {
     masterId: draft.masterId,
     date: draft.date,
     selectedStart: draft.selectedStart,
-    step: draft.step
+    step: draft.step > 2 ? 2 : draft.step
   };
   window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(safeDraft));
 }
@@ -97,7 +97,7 @@ export function loadBookingDraft(): BookingDraft {
       masterId: Number.isInteger(candidate.masterId) ? candidate.masterId ?? null : null,
       date: typeof candidate.date === "string" ? candidate.date : "",
       selectedStart: typeof candidate.selectedStart === "string" ? candidate.selectedStart : "",
-      step: validStep ? candidate.step : 1
+      step: validStep ? (candidate.step > 2 ? 2 : candidate.step) : 1
     };
   } catch {
     return INITIAL_DRAFT;
