@@ -69,7 +69,11 @@ async def list_promo_videos(
     if not preview:
         statement = statement.where(
             PromoVideo.is_active.is_(True),
-            or_(PromoVideo.video_url.is_not(None), PromoVideo.webm_url.is_not(None)),
+            or_(
+                PromoVideo.video_url.is_not(None),
+                PromoVideo.webm_url.is_not(None),
+                PromoVideo.poster_url.is_not(None),
+            ),
         )
     rows = list(
         (
