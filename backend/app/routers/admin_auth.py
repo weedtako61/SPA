@@ -103,8 +103,8 @@ async def refresh(request: Request, response: Response) -> dict[str, object]:
 
 @router.post("/logout")
 async def logout(request: Request, response: Response) -> dict[str, str]:
-    token = request.cookies.get("aquaspa_refresh") or request.cookies.get("aquaspa_access")
-    await revoke_admin_session(token)
+    await revoke_admin_session(request.cookies.get("aquaspa_access"))
+    await revoke_admin_session(request.cookies.get("aquaspa_refresh"))
     clear_auth_cookies(response)
     return {"status": "ok", "message": "Сессия завершена"}
 
