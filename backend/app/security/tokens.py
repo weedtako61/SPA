@@ -103,6 +103,16 @@ def set_auth_cookies(response: Any, pair: dict[str, Any]) -> None:
 
 
 def clear_auth_cookies(response: Any) -> None:
-    response.delete_cookie("aquaspa_access", path="/api/v1/admin", secure=settings.cookie_secure, samesite="strict")
-    response.delete_cookie("aquaspa_refresh", path="/api/v1/admin/auth", secure=settings.cookie_secure, samesite="strict")
+    response.delete_cookie(
+        "aquaspa_access",
+        path="/api/v1/admin",
+        secure=settings.cookie_secure,
+        samesite="strict",
+    )
+    response.delete_cookie(
+        "aquaspa_refresh",
+        path="/api/v1/admin/auth",
+        secure=settings.cookie_secure,
+        samesite="strict",
+    )
     response.delete_cookie("aquaspa_csrf", path="/api/v1/admin", secure=settings.cookie_secure, samesite="strict")
