@@ -69,7 +69,8 @@ describe("booking steps and draft", () => {
           email: "",
           healthNotes: "",
           contraindicationsAck: true,
-          personalDataConsent: true
+          personalDataConsent: true,
+          honeypot: ""
         }
       )
     ).toBe(true);
@@ -103,7 +104,8 @@ describe("booking steps and draft", () => {
       email: "anna@example.test",
       healthNotes: "Не использовать цитрусовые масла",
       contraindicationsAck: true,
-      personalDataConsent: true
+      personalDataConsent: true,
+      honeypot: ""
     });
     expect(payload.guest_name).toBe("Анна");
     expect(payload.health_notes).toContain("цитрусовые");
