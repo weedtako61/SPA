@@ -152,3 +152,41 @@ async def test_public_availability_rate_limit_is_enforced(api_client: AsyncClien
         response = await api_client.get("/api/v1/availability", params=params)
         statuses.append(response.status_code)
     assert statuses.count(429) >= 1
+
+
+@pytest.mark.asyncio
+async def test_manager_cannot_change_owner_only_salon_settings(
+    api_client: AsyncClient,
+) -> None:
+    password = "a-manager-test-password-903!"
+    async with SessionFactory() as session:
+        manager = AdminUser(
+            email="manager@example.test",
+            password_hash=PasswordHasher().hash(password),
+            role="manager",
+            is_active=True,
+        )
+        session.add(manager)
+        await session.commit()
+
+    csrf_response = await api_client.get("/api/v1/admin/auth/csrf")
+    csrf_token = csrf_response.json()["csrf_token"]
+    login_response = await api_client.post(
+        "/api/v1/admin/auth/login",
+        json={"email": "manager@example.test", "password": password},
+        headers={
+            "X-CSRF-Token": csrf_token,
+            "X-Login-Email": "manager@example.test",
+        },
+    )
+    assert login_response.status_code == 200
+
+    allowed_read = await api_client.get("/api/v1/admin/services")
+    assert allowed_read.status_code == 200
+
+    denied_write = await api_client.patch(
+        "/api/v1/admin/settings",
+        json={"auto_confirm": True},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert denied_write.status_code == 403
