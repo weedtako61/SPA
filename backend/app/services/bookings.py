@@ -45,6 +45,7 @@ def _booking_created_payload(
     booking: Booking,
     service_title: str,
     cancel_token: str,
+    currency: str,
 ) -> dict[str, Any]:
     return {
         "code": booking.code,
@@ -54,7 +55,7 @@ def _booking_created_payload(
         "end_at": booking.end_at,
         "duration_min": booking.duration_min,
         "price_minor": booking.price_minor,
-        "currency": settings.currency,
+        "currency": currency,
         "hold_expires_at": booking.hold_expires_at,
         "cancel_token": cancel_token,
         "cancel_url": f"/booking/cancel?code={booking.code}&token={cancel_token}",
@@ -94,11 +95,15 @@ async def create_booking(
         )
         if existing is not None:
             existing_service = await session.get(Service, existing.service_id)
+            salon = await session.get(SalonSettings, 1)
             token = _cancel_token(idempotency_key, existing.code)
             if not hmac.compare_digest(existing.token_hash, _token_digest(token)):
                 raise BookingError("Ключ идемпотентности конфликтует с существующей записью")
             return _booking_created_payload(
-                existing, existing_service.title if existing_service else "Услуга", token
+                existing,
+                existing_service.title if existing_service else "Услуга",
+                token,
+                salon.currency if salon else settings.currency,
             )
 
         phone_active_count = await session.scalar(
@@ -186,7 +191,7 @@ async def create_booking(
                 )
             )
         await session.flush()
-        return _booking_created_payload(booking, service.title, cancel_token)
+        return _booking_created_payload(booking, service.title, cancel_token, salon.currency)
 
 
 def or_active_booking(now: datetime):
@@ -219,7 +224,7 @@ async def get_public_booking(
         "end_at": booking.end_at,
         "duration_min": booking.duration_min,
         "price_minor": booking.price_minor,
-        "currency": settings.currency,
+        "currency": (await session.get(SalonSettings, 1)).currency,
         "room_name": room.name if room else "Помещение",
         "master_name": master.full_name if master else None,
     }
