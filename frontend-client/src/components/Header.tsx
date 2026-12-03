@@ -1,4 +1,4 @@
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { siteConfig } from "../config/site";
@@ -26,7 +26,11 @@ export function Header() {
           <span className="brand-word">AQUASPA</span>
         </Link>
 
-        <nav className={`main-nav ${open ? "is-open" : ""}`} aria-label="Основная навигация">
+        <nav
+          id="main-navigation"
+          className={`main-nav ${open ? "is-open" : ""}`}
+          aria-label="Основная навигация"
+        >
           {links.map((link) => (
             <a
               href={link.to}
