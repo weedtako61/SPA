@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 from sqlalchemy.ext.asyncio.engine import AsyncEngine
 
 from app.config import settings
@@ -20,6 +21,7 @@ def create_database_engine(database_url: str) -> AsyncEngine:
         database_url,
         echo=False,
         pool_pre_ping=True,
+        poolclass=NullPool,
         connect_args={"timeout": 5},
     )
 
