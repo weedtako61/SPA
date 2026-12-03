@@ -24,7 +24,7 @@ class ConsoleTransport:
     """Development transport that emits notifications to the application log."""
 
     async def send(self, recipient: str, subject: str, message: str) -> None:
-        safe_message = re.sub(r"([?&]token=)[A-Za-z0-9_-]+", r"\\1[REDACTED]", message)
+        safe_message = re.sub(r"([?&]token=)[A-Za-z0-9_-]+", r"\1[REDACTED]", message)
         logger.info(
             "notification_console recipient=%s subject=%s body=%s",
             _mask_recipient(recipient),
