@@ -1,0 +1,52 @@
+"""Consistent public API error envelope."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
+from starlette import status
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(HTTPException)
+    async def http_error_handler(request: Request, exc: HTTPException) -> JSONResponse:
+        del request
+        code = "request_failed"
+        message = "Запрос не выполнен"
+        if isinstance(exc.detail, dict):
+            code = str(exc.detail.get("code", code))
+            message = str(exc.detail.get("message", message))
+        elif isinstance(exc.detail, str):
+            message = exc.detail
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"code": code, "message": message},
+            headers=exc.headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        del request
+        first = exc.errors()[0] if exc.errors() else {}
+        location = ".".join(str(part) for part in first.get("loc", ()))
+        message = "Некорректные данные запроса"
+        if location:
+            message = f"{message}: {location}"
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={"code": "validation_error", "message": message},
+        )
+
+    @app.exception_handler(RateLimitExceeded)
+    async def rate_limit_error_handler(
+        request: Request, exc: RateLimitExceeded
+    ) -> JSONResponse:
+        del request, exc
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content={"code": "rate_limit_exceeded", "message": "Слишком много запросов"},
+        )
