@@ -5,6 +5,8 @@
 *.db
 *.sqlite
 *.sqlite3
+*-wal
+*-shm
 
 # Python
 __pycache__/
@@ -20,6 +22,8 @@ htmlcov/
 # Runtime media and logs
 media/
 !backend/media/
+!backend/media/.gitkeep
+backend/media/*
 !backend/media/.gitkeep
 *.log
 
