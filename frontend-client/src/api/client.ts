@@ -106,13 +106,13 @@ export const api = {
 
   cancelBooking(code: string, token: string): Promise<{ code: string; status: string; message: string }> {
     const query = new URLSearchParams({ token });
-    return request(`/bookings/${encodeURIComponent(code)}/cancel?${query}`, {
+    return request<{ code: string; status: string; message: string }>(`/bookings/${encodeURIComponent(code)}/cancel?${query}`, {
       method: "POST"
     });
   },
 
   createWaitlist(payload: WaitlistPayload): Promise<{ status: string; message: string }> {
-    return request("/waitlist", {
+    return request<{ status: string; message: string }>("/waitlist", {
       method: "POST",
       body: JSON.stringify(payload)
     });
