@@ -86,6 +86,10 @@ async def notify_waitlist_for_open_slot(
         salon = await session.get(SalonSettings, 1)
         if salon is None:
             return 0
+        service = await session.get(Service, service_id)
+        if service is None:
+            return 0
+        service_slug = service.slug
         local_start = start_at.astimezone(ZoneInfo(salon.salon_timezone))
         local_date = local_start.date()
         local_time = local_start.time().replace(tzinfo=None)
@@ -107,7 +111,7 @@ async def notify_waitlist_for_open_slot(
     sent = 0
     for row in claimed:
         query = (
-            f"service_id={row.service_id}&date={local_date.isoformat()}"
+            f"service={service_slug}&date={local_date.isoformat()}"
             f"&time={local_time.strftime('%H:%M')}"
         )
         if row.master_id is not None:
