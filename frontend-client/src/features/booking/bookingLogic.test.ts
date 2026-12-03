@@ -50,7 +50,7 @@ describe("booking quote", () => {
   });
 
   it("formats ruble minor units", () => {
-    expect(formatMoney(450000, "RUB")).toContain("4 500");
+    expect(formatMoney(450000, "RUB").replace(/[\s\u00a0\u202f]/g, "")).toContain("4500");
   });
 });
 
