@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { siteConfig } from "../config/site";
@@ -12,7 +12,6 @@ const links = [
 
 export function Header() {
   const [open, setOpen] = useState(false);
-  const location = useLocation();
 
   function closeMenu() {
     setOpen(false);
@@ -36,7 +35,6 @@ export function Header() {
               href={link.to}
               key={link.to}
               onClick={closeMenu}
-              aria-current={location.hash === link.to.slice(1) ? "location" : undefined}
             >
               {link.label}
             </a>
