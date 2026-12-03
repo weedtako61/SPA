@@ -1,7 +1,5 @@
 """Admin login, CSRF bootstrap, refresh rotation, logout and current identity."""
 
-from __future__ import annotations
-
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
