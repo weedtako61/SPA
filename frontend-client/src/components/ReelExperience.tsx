@@ -119,11 +119,25 @@ export function ReelExperience({ videos, onBook }: ReelExperienceProps) {
               className={`reel-card ${reel.tone} ${isPreviewing ? "is-previewing" : ""}`}
               type="button"
               key={reel.slot}
-              onMouseEnter={() => setPreviewSlot(reel.slot)}
-              onMouseLeave={() => setPreviewSlot(null)}
+              onMouseEnter={() => {
+                if (window.matchMedia("(hover: hover)").matches) setPreviewSlot(reel.slot);
+              }}
+              onMouseLeave={() => {
+                if (window.matchMedia("(hover: hover)").matches) setPreviewSlot(null);
+              }}
               onFocus={() => setPreviewSlot(reel.slot)}
               onBlur={() => setPreviewSlot(null)}
-              onClick={() => openReel(reel)}
+              onClick={() => {
+                if (
+                  window.matchMedia("(hover: none)").matches &&
+                  hasVideo &&
+                  previewSlot !== reel.slot
+                ) {
+                  setPreviewSlot(reel.slot);
+                  return;
+                }
+                openReel(reel);
+              }}
               aria-label={`Открыть видео: ${reel.title}`}
             >
               <span className="reel-background" aria-hidden="true" />
