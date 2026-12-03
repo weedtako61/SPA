@@ -11,6 +11,7 @@ export function Hero({ video, onBook }: HeroProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [saveData, setSaveData] = useState(false);
+  const [inView, setInView] = useState(true);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
 
@@ -29,12 +30,23 @@ export function Hero({ video, onBook }: HeroProps) {
   useEffect(() => {
     const element = videoRef.current;
     if (!element || !hasVideo) return;
-    if (reducedMotion || saveData || paused) {
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.08 }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasVideo]);
+
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!element || !hasVideo) return;
+    if (reducedMotion || saveData || paused || !inView) {
       element.pause();
       return;
     }
     void element.play().catch(() => setPaused(true));
-  }, [hasVideo, reducedMotion, saveData, paused]);
+  }, [hasVideo, reducedMotion, saveData, paused, inView]);
 
   useEffect(() => {
     const element = videoRef.current;
@@ -58,11 +70,11 @@ export function Hero({ video, onBook }: HeroProps) {
           <video
             ref={videoRef}
             className="hero-video"
-            autoPlay
+            autoPlay={inView && !reducedMotion && !saveData && !paused}
             muted
             loop
             playsInline
-            preload="metadata"
+            preload={inView ? "metadata" : "none"}
             poster={video?.poster_url ?? undefined}
             tabIndex={-1}
           >
