@@ -111,6 +111,9 @@ async def create_booking(
         if int(phone_active_count or 0) >= 3:
             raise BookingError("Для одного номера телефона допускается не более трёх активных броней")
 
+        salon = await session.get(SalonSettings, 1)
+        if salon is None:
+            raise BookingError("Настройки салона не найдены")
         service, addons, duration_min, price_minor = await resolve_service_and_addons(
             session, service_id, addon_ids
         )
@@ -118,7 +121,7 @@ async def create_booking(
             slots = await calculate_availability(
                 session,
                 service_id,
-                requested_start.astimezone(ZoneInfo(settings.salon_timezone)).date(),
+                requested_start.astimezone(ZoneInfo(salon.salon_timezone)).date(),
                 master_id,
                 addon_ids,
                 now=now,
@@ -136,9 +139,6 @@ async def create_booking(
         if chosen is None:
             raise BookingError("Выбранное время уже недоступно. Обновите список слотов")
 
-        salon = await session.get(SalonSettings, 1)
-        if salon is None:
-            raise BookingError("Настройки салона не найдены")
         auto_confirm = salon.auto_confirm
         hold_expires_at = None if auto_confirm else now + timedelta(
             minutes=salon.pending_ttl_minutes
