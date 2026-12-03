@@ -159,6 +159,7 @@ class WaitlistCreate(BaseModel):
     guest_phone: str = Field(min_length=5, max_length=40)
     guest_email: EmailStr | None = None
     honeypot: str = Field(default="", max_length=200)
+    turnstile_token: str | None = Field(default=None, max_length=2048)
 
     @field_validator("guest_name")
     @classmethod
