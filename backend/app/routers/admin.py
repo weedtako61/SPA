@@ -883,10 +883,12 @@ async def upload_promo_media(
     if kind == "poster":
         old_paths.append(row.poster_url)
         row.poster_url = relative_path
+    elif Path(relative_path).suffix == ".webm":
+        old_paths.append(row.webm_url)
+        row.webm_url = relative_path
     else:
-        old_paths.extend((row.video_url, row.webm_url))
-        row.video_url = relative_path if Path(relative_path).suffix == ".mp4" else None
-        row.webm_url = relative_path if Path(relative_path).suffix == ".webm" else None
+        old_paths.append(row.video_url)
+        row.video_url = relative_path
     _audit(session, admin, f"upload:{kind}", "promo_video", slot_key)
     try:
         await session.commit()
