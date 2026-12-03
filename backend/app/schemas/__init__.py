@@ -1,1 +1,1 @@
-"""Pydantic request and response schemas are added with the API stage."""
+"""Pydantic v2 request and response contract package."""
