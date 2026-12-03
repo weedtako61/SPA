@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 import pytest
 from sqlalchemy import text
@@ -12,7 +13,7 @@ from app.database import create_database_engine, immediate_session
 
 
 @pytest.mark.asyncio
-async def test_sqlite_pragmas_are_applied_on_each_connection(tmp_path) -> None:
+async def test_sqlite_pragmas_are_applied_on_each_connection(tmp_path: Path) -> None:
     database_url = f"sqlite+aiosqlite:///{tmp_path / 'pragmas.sqlite3'}"
     engine = create_database_engine(database_url)
     try:
