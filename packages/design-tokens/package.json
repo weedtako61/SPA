@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./tailwind-preset.cjs": "./tailwind-preset.cjs",
+    "./tailwind-preset.cjs": {
+      "types": "./tailwind-preset.d.cts",
+      "default": "./tailwind-preset.cjs"
+    },
     "./tokens": "./src/tokens.ts"
   },
   "files": [
