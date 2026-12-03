@@ -42,7 +42,12 @@ def create_database_engine(database_url: str) -> AsyncEngine:
         mode = connection.get_execution_options().get("sqlite_begin_mode", "DEFERRED")
         if mode not in {"DEFERRED", "IMMEDIATE", "EXCLUSIVE"}:
             raise ValueError("Unsupported SQLite transaction mode")
-        connection.exec_driver_sql(f"BEGIN {mode}")
+        statements = {
+            "DEFERRED": "BEGIN DEFERRED",
+            "IMMEDIATE": "BEGIN IMMEDIATE",
+            "EXCLUSIVE": "BEGIN EXCLUSIVE",
+        }
+        connection.exec_driver_sql(statements[mode])
 
     return engine
 
