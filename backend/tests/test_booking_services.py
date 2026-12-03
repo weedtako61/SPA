@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import SessionFactory
@@ -22,12 +23,12 @@ def future_salon_date(days: int = 3) -> date:
     return datetime.now(ZoneInfo(settings.salon_timezone)).date() + timedelta(days=days)
 
 
-async def find_service(session, slug: str) -> Service:
+async def find_service(session: AsyncSession, slug: str) -> Service | None:
     return await session.scalar(select(Service).where(Service.slug == slug))
 
 
 @pytest.mark.asyncio
-async def test_booking_price_and_duration_are_recalculated_from_database(db_session) -> None:
+async def test_booking_price_and_duration_are_recalculated_from_database(db_session: AsyncSession) -> None:
     service = await find_service(db_session, "kedrovaya-sauna")
     addon = await db_session.scalar(
         select(Addon).where(Addon.title == "Арома-масло")
