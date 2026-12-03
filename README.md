@@ -54,6 +54,7 @@ API health endpoint доступен по адресу http://127.0.0.1:8000/hea
 | SECRET_KEY | секрет приложения | только development-значение |
 | CURRENCY | код валюты | RUB |
 | SALON_TIMEZONE | IANA-таймзона салона | Europe/Moscow |
+| PUBLIC_WEB_URL | абсолютный адрес сайта для уведомлений и ссылок записи | http://localhost:5173 |
 | CORS_ORIGINS | разрешённые frontend origins | localhost:5173 и localhost:5174 |
 | POLICY_VERSION | версия политики согласия | 2026-12-03 |
 | HEALTH_NOTES_RETENTION_DAYS | срок хранения заметок о здоровье | 30 |
