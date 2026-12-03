@@ -27,7 +27,7 @@ python -m pip install --upgrade pip
 python -m pip install -r backend\requirements.lock
 Copy-Item .env.example .env
 # Для локального HTTP включите cookies без Secure-флага (только для разработки).
-(Get-Content .env) -replace '^COOKIE_SECURE=true
+(Get-Content .env) -replace 'COOKIE_SECURE=true', 'COOKIE_SECURE=false' | Set-Content .env
 python -m alembic upgrade head
 python -m app.cli seed
 python -m app.cli create-admin
