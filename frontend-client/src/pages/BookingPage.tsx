@@ -200,7 +200,6 @@ export function BookingPage() {
     }
   });
 
-  const waitlistDate = draft.date || todayLocal();
   const slots = availabilityQuery.data?.slots ?? [];
   const currency = servicesQuery.data?.currency ?? siteConfig.currency;
   const quote = useMemo(
@@ -209,7 +208,9 @@ export function BookingPage() {
   );
   const minimumDate = todayLocal();
   const maximumDate = addDays(minimumDate, 90);
-  const canContinueFromTime = Boolean(draft.date && selectedStart);
+  const canContinueFromTime = Boolean(
+    draft.date && slots.some((slot) => slot.start_at === selectedStart)
+  );
 
   function chooseService(nextService: SpaService) {
     setDraft((current) => ({
@@ -357,7 +358,13 @@ export function BookingPage() {
                             <input
                               type="checkbox"
                               checked={draft.addonIds.includes(addon.id)}
-                              onChange={() => updateDraft({ addonIds: toggleAddon(draft.addonIds, addon.id) })}
+                              onChange={() => {
+                                updateDraft({
+                                  addonIds: toggleAddon(draft.addonIds, addon.id),
+                                  selectedStart: ""
+                                });
+                                setSelectedStart("");
+                              }}
                             />
                             <span>{addon.title}</span>
                             <small>+{addon.extra_duration_min} мин</small>
