@@ -1,5 +1,5 @@
 import React from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import "@fontsource/cormorant-garamond/300.css";
 import "@fontsource/cormorant-garamond/400.css";
 import "@fontsource/cormorant-garamond/500.css";
@@ -15,8 +15,14 @@ if (!rootElement) {
   throw new Error("Корневой элемент приложения #root не найден");
 }
 
-createRoot(rootElement).render(
+const app = (
   <React.StrictMode>
     <App />
   </React.StrictMode>
 );
+
+if (rootElement.dataset.prerendered === "true") {
+  hydrateRoot(rootElement, app);
+} else {
+  createRoot(rootElement).render(app);
+}
