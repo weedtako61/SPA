@@ -177,19 +177,35 @@ async def list_services(
     }
 
 
-@router.get("/masters", response_model=list[MasterRead])
+@router.get("/masters")
 async def list_masters(
     session: Annotated[AsyncSession, Depends(get_session)],
     service_id: int | None = Query(default=None, ge=1),
-) -> list[dict[str, object]]:
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict[str, object]:
     statement = select(Master).where(Master.is_active.is_(True))
+    count_statement = select(func.count(Master.id)).where(Master.is_active.is_(True))
     if service_id is not None:
         statement = (
             statement.join(master_services, master_services.c.master_id == Master.id)
             .where(master_services.c.service_id == service_id)
         )
-    masters = list((await session.scalars(statement.order_by(Master.full_name))).all())
-    return [
+        count_statement = (
+            count_statement.join(master_services, master_services.c.master_id == Master.id)
+            .where(master_services.c.service_id == service_id)
+        )
+    total = int(await session.scalar(count_statement) or 0)
+    masters = list(
+        (
+            await session.scalars(
+                statement.order_by(Master.full_name)
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            )
+        ).all()
+    )
+    items = [
         {
             "id": master.id,
             "full_name": master.full_name,
@@ -200,6 +216,7 @@ async def list_masters(
         }
         for master in masters
     ]
+    return {"items": items, "page": page, "page_size": page_size, "total": total}
 
 
 @router.get("/availability", response_model=AvailabilityRead)
