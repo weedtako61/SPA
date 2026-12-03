@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from httpx import AsyncClient
 from argon2 import PasswordHasher
 from sqlalchemy import select
 
@@ -75,7 +76,7 @@ async def test_login_lockout_is_persisted_by_email_and_ip() -> None:
 
 
 @pytest.mark.asyncio
-async def test_admin_routes_require_session_and_csrf(api_client) -> None:
+async def test_admin_routes_require_session_and_csrf(api_client: AsyncClient) -> None:
     unauthenticated = await api_client.get("/api/v1/admin/services")
     assert unauthenticated.status_code == 401
 
@@ -141,7 +142,7 @@ async def test_admin_routes_require_session_and_csrf(api_client) -> None:
 
 
 @pytest.mark.asyncio
-async def test_public_availability_rate_limit_is_enforced(api_client) -> None:
+async def test_public_availability_rate_limit_is_enforced(api_client: AsyncClient) -> None:
     params = {
             "service_id": 999999,
             "date": (datetime.now(UTC).date() + timedelta(days=2)).isoformat(),
