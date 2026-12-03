@@ -190,3 +190,19 @@ async def test_manager_cannot_change_owner_only_salon_settings(
         headers={"X-CSRF-Token": csrf_token},
     )
     assert denied_write.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_security_headers_prevent_caching_and_referrer_leakage(
+    api_client: AsyncClient,
+) -> None:
+    response = await api_client.get(
+        "/api/v1/bookings/AQ-ABCDEF",
+        params={"token": "x" * 64},
+    )
+    assert response.status_code == 404
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
