@@ -7,13 +7,14 @@ import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.database import SessionFactory, immediate_session
-from app.models import Booking, BookingAddon, Room, Service
+from app.database import immediate_session
+from app.models import Booking, BookingAddon, Master, Room, SalonSettings, Service
 from app.models.base import utc_now
 from app.services.slots import AvailabilityError, calculate_availability, resolve_service_and_addons
 
@@ -117,9 +118,7 @@ async def create_booking(
             slots = await calculate_availability(
                 session,
                 service_id,
-                requested_start.astimezone(
-                    __import__("zoneinfo").ZoneInfo(settings.salon_timezone)
-                ).date(),
+                requested_start.astimezone(ZoneInfo(settings.salon_timezone)).date(),
                 master_id,
                 addon_ids,
                 now=now,
@@ -137,7 +136,7 @@ async def create_booking(
         if chosen is None:
             raise BookingError("Выбранное время уже недоступно. Обновите список слотов")
 
-        salon = await session.get(__import__("app.models", fromlist=["SalonSettings"]).SalonSettings, 1)
+        salon = await session.get(SalonSettings, 1)
         if salon is None:
             raise BookingError("Настройки салона не найдены")
         auto_confirm = salon.auto_confirm
@@ -191,8 +190,6 @@ async def create_booking(
 
 
 def or_active_booking(now: datetime):
-    from sqlalchemy import and_, or_
-
     return or_(
         Booking.status == "confirmed",
         and_(Booking.status == "pending", Booking.hold_expires_at > now),
@@ -213,8 +210,6 @@ async def get_public_booking(
     room = await session.get(Room, booking.room_id)
     master = None
     if booking.master_id is not None:
-        from app.models import Master
-
         master = await session.get(Master, booking.master_id)
     return {
         "code": booking.code,
@@ -239,9 +234,7 @@ async def cancel_booking(code: str, token: str) -> dict[str, str]:
             raise BookingError("Бронь не найдена")
         if booking.status not in {"pending", "confirmed"}:
             raise BookingError("Эту бронь нельзя отменить")
-        salon = await session.get(
-            __import__("app.models", fromlist=["SalonSettings"]).SalonSettings, 1
-        )
+        salon = await session.get(SalonSettings, 1)
         cancel_before_hours = salon.cancel_before_hours if salon else 24
         if booking.start_at - utc_now() < timedelta(hours=cancel_before_hours):
             raise BookingError(
