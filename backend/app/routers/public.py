@@ -63,13 +63,15 @@ def _media_url(value: str | None) -> str | None:
 @router.get("/promo-videos", response_model=list[PromoVideoRead])
 async def list_promo_videos(
     session: Annotated[AsyncSession, Depends(get_session)],
+    preview: bool = Query(default=False),
 ) -> list[dict[str, object]]:
+    statement = select(PromoVideo)
+    if not preview:
+        statement = statement.where(PromoVideo.is_active.is_(True))
     rows = list(
         (
             await session.scalars(
-                select(PromoVideo)
-                .where(PromoVideo.is_active.is_(True))
-                .order_by(PromoVideo.sort_order, PromoVideo.id)
+                statement.order_by(PromoVideo.sort_order, PromoVideo.id)
             )
         ).all()
     )
@@ -379,6 +381,7 @@ async def post_waitlist(
             status_code=400,
             detail={"code": "invalid_submission", "message": "Не удалось обработать запрос"},
         )
+    await _verify_turnstile(payload.turnstile_token, request)
     try:
         entry = await create_waitlist_entry(
             service_id=payload.service_id,
