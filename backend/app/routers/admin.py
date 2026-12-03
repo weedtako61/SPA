@@ -46,7 +46,7 @@ from app.schemas.api import (
     WaitlistStatusPatch,
 )
 from app.security.dependencies import csrf_if_mutating, require_role
-from app.security.pii import mask_phone
+from app.security.pii import mask_email, mask_phone
 from app.services.bookings import BookingError, transition_booking_status
 from app.services.uploads import UploadError, remove_media, save_upload
 from app.services.waitlist import notify_waitlist_for_open_slot
@@ -794,7 +794,8 @@ async def admin_waitlist(
         {"id": row.id, "service_id": row.service_id, "master_id": row.master_id,
          "desired_date": row.desired_date, "time_from": row.time_from,
          "time_to": row.time_to, "guest_name": row.guest_name,
-         "guest_phone": mask_phone(row.guest_phone), "guest_email": row.guest_email,
+         "guest_phone": mask_phone(row.guest_phone),
+         "guest_email": mask_email(row.guest_email) if row.guest_email else None,
          "status": row.status, "created_at": row.created_at}
         for row in rows
     ]
