@@ -333,9 +333,9 @@ async def test_phone_cannot_hold_more_than_three_active_future_bookings() -> Non
         service = await find_service(session, "kedrovaya-sauna")
         assert service is not None
         slots = await calculate_availability(session, service.id, future_salon_date())
-        assert len(slots) >= 4
+        assert len(slots) >= 10
         service_id = service.id
-        starts = [slot["start_at"] for slot in slots[:4]]
+        starts = [slots[index]["start_at"] for index in (0, 3, 6, 9)]
 
     for index, start_at in enumerate(starts[:3]):
         await create_booking(
