@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.config import settings
 from app.database import immediate_session
@@ -19,8 +20,6 @@ from app.models.base import utc_now
 from app.services.slots import AvailabilityError, calculate_availability, resolve_service_and_addons
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-ACTIVE_BOOKING_STATUSES = ("pending", "confirmed")
-
 
 class BookingError(ValueError):
     """A booking could not be created, viewed, or changed."""
@@ -194,7 +193,7 @@ async def create_booking(
         return _booking_created_payload(booking, service.title, cancel_token, salon.currency)
 
 
-def or_active_booking(now: datetime):
+def or_active_booking(now: datetime) -> ColumnElement[bool]:
     return or_(
         Booking.status == "confirmed",
         and_(Booking.status == "pending", Booking.hold_expires_at > now),
