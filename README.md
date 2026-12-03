@@ -12,9 +12,37 @@
 
 ## Локальная разработка
 
-Требуются Python 3.12, Node.js 20.18+, npm 10.8+.
+Требуются Python 3.12 или 3.13, Node.js 20.18+ и npm 10.8+.
 
-### Backend
+### Backend на Windows (PowerShell)
+
+Команды рассчитаны на запуск из корневой папки репозитория:
+
+```powershell
+cd F:\SPA
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python --version
+python -m pip install --upgrade pip
+python -m pip install -r backend\requirements.lock
+Copy-Item .env.example .env
+Set-Location backend
+python -m alembic upgrade head
+python -m app.cli seed
+python -m app.cli create-admin
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Если PowerShell блокирует активацию окружения, разрешите её только для текущего окна терминала и повторите команду активации:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+Если репозиторий находится не в `F:\SPA`, сначала перейдите в свою фактическую папку проекта. Для Python 3.12 вместо `py -3.13` используйте `py -3.12`.
+
+### Backend на Linux/macOS
 
 ```sh
 cp .env.example .env
@@ -22,27 +50,43 @@ python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r backend/requirements.lock
 cd backend
-alembic upgrade head
+python -m alembic upgrade head
 python -m app.cli seed
 python -m app.cli create-admin
-uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 API health: http://127.0.0.1:8000/health. В development документация FastAPI: http://127.0.0.1:8000/docs.
 
 ### Frontend
 
-Из корня репозитория:
+Из корня репозитория в отдельном терминале:
 
 ```sh
 npm ci
+```
+
+Для Windows PowerShell скопируйте пример настроек:
+
+```powershell
+Copy-Item frontend-client/.env.example frontend-client/.env
+```
+
+Для Linux/macOS:
+
+```sh
 cp frontend-client/.env.example frontend-client/.env
+```
+
+Запустите публичный сайт:
+
+```sh
 npm run dev:client
 ```
 
-Публичный сайт: http://localhost:5173. Административная панель в отдельном терминале: `npm run dev:admin`, URL http://localhost:5174. Vite проксирует /api и /media на backend.
+Публичный сайт: http://localhost:5173. Административная панель в отдельном терминале из корня проекта: `npm run dev:admin`, URL http://localhost:5174. Vite проксирует /api и /media на backend.
 
-Проверки:
+Проверки frontend:
 
 ```sh
 npm run build:client
