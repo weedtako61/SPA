@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.database import immediate_session
-from app.models import Master, Service, Waitlist
+from app.models import Master, SalonSettings, Service, Waitlist
 from app.services.notifications import notification_service
 
 
@@ -28,15 +28,18 @@ async def create_waitlist_entry(
     guest_phone: str,
     guest_email: str | None,
 ) -> Waitlist:
-    now_local = datetime.now(ZoneInfo(settings.salon_timezone)).date()
-    if desired_date < now_local:
-        raise WaitlistError("Нельзя добавить прошедшую дату в лист ожидания")
-    if desired_date > now_local + timedelta(days=90):
-        raise WaitlistError("Дата выходит за горизонт онлайн-записи")
     if time_from >= time_to:
         raise WaitlistError("Время окончания должно быть позже начала")
 
     async with immediate_session() as session:
+        salon = await session.get(SalonSettings, 1)
+        if salon is None:
+            raise WaitlistError("Настройки салона не найдены")
+        now_local = datetime.now(ZoneInfo(salon.salon_timezone)).date()
+        if desired_date < now_local:
+            raise WaitlistError("Нельзя добавить прошедшую дату в лист ожидания")
+        if desired_date > now_local + timedelta(days=salon.booking_horizon_days):
+            raise WaitlistError("Дата выходит за горизонт онлайн-записи")
         service = await session.get(Service, service_id)
         if service is None or not service.is_active:
             raise WaitlistError("Услуга не найдена или недоступна")
@@ -77,12 +80,15 @@ async def notify_waitlist_for_open_slot(
 ) -> int:
     """Claim matching waitlist entries, then send a link without reserving the slot."""
 
-    local_start = start_at.astimezone(ZoneInfo(settings.salon_timezone))
-    local_date = local_start.date()
-    local_time = local_start.time().replace(tzinfo=None)
     claimed: list[Waitlist] = []
 
     async with immediate_session() as session:
+        salon = await session.get(SalonSettings, 1)
+        if salon is None:
+            return 0
+        local_start = start_at.astimezone(ZoneInfo(salon.salon_timezone))
+        local_date = local_start.date()
+        local_time = local_start.time().replace(tzinfo=None)
         statement = select(Waitlist).where(
             Waitlist.service_id == service_id,
             Waitlist.desired_date == local_date,
