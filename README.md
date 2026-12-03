@@ -4,7 +4,7 @@
 
 ## Текущий статус
 
-Выполнен этап 1: структура backend, настройки Pydantic v2, async SQLAlchemy 2.0, SQLite PRAGMA на каждом соединении, BEGIN IMMEDIATE для писательских транзакций, полная первая Alembic-миграция, модели данных, идемпотентный seed и CLI создания владельца.
+Выполнены этапы 1 и 2: backend-каркас, полные Alembic-миграции, модели и seed; слот-сервис, транзакционное бронирование с Idempotency-Key, публичные endpoints, Argon2/JWT-сессии, CSRF, блокировка входа, административные CRUD endpoints, аудит, потоковые загрузки, лист ожидания, SMTP/console уведомления и фоновая очистка.
 
 ## Локальная подготовка backend
 
@@ -89,7 +89,17 @@ API health endpoint доступен по адресу http://127.0.0.1:8000/hea
 
 Модели не содержат пароль по умолчанию. Seed не создаёт администратора. Схема создаётся Alembic-миграциями, а не create_all. SQLite writer transaction использует BEGIN IMMEDIATE, чтобы критическая операция могла захватить write lock до проверки доступности. Клиентские цены и слот-сервис будут реализованы только на backend в этапе 2.
 
-Полный security checklist (JWT cookie, refresh, CSRF, rate limits, аудит, загрузки, CSP/HSTS, маскирование PII, уведомления и retention health_notes) будет добавлен и привязан к конкретным файлам на этапе 5 после реализации соответствующих модулей. Неприменённые требования не считаются выполненными.
+Реализовано в backend на этапах 1–2:
+- SQLite PRAGMA WAL, foreign_keys, busy_timeout, synchronous и write-транзакция BEGIN IMMEDIATE — app/database.py; конкурентная проверка — tests/test_database.py и tests/test_booking_services.py.
+- Серверный расчёт стоимости/длительности, проверка слотов и коллизий, pending TTL, лимит 3 активных будущих брони на телефон, Idempotency-Key, токен гостя и переходы статусов — services/slots.py, services/bookings.py.
+- Argon2, JWT access/refresh в HttpOnly cookie, ротация и отзыв сессий, блокировка после серии ошибок — services/auth.py, security/tokens.py, models/security.py, routers/admin_auth.py.
+- CSRF double-submit, role dependency, CORS allowlist, CSP, HSTS в production, X-Frame-Options, nosniff, Referrer-Policy и запрет кэширования путей с токенами — security/dependencies.py, security/headers.py, main.py.
+- SlowAPI availability 60/min, booking 5/hour, waitlist 5/hour, login 5/min — routers/public.py, routers/admin_auth.py, security/rate_limit.py.
+- Загрузка по сигнатуре, UUID, streaming и лимиты 50/5 МБ — services/uploads.py и routers/admin.py.
+- Маскирование телефонов в списках, health_notes только в карточке брони, retention — security/pii.py, routers/admin.py, services/background.py.
+- Уведомления через console и SMTP, лист ожидания без автоматического резервирования — services/notifications.py и services/waitlist.py.
+
+Остаются требования следующих этапов: полный UI, клиентская интеграция всех сценариев, Nginx security headers и Range media delivery, Docker, инфраструктурная эксплуатация и финальный checklist. Неприменённые требования не считаются выполненными.
 
 ## Аудит зависимостей
 
