@@ -87,8 +87,11 @@ export function loadBookingDraft(): BookingDraft {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) return INITIAL_DRAFT;
     const candidate = value as Partial<BookingDraft>;
-    const validStep =
-      candidate.step === 1 || candidate.step === 2 || candidate.step === 3 || candidate.step === 4;
+    const step: BookingDraft["step"] =
+      candidate.step === 1 ? 1 :
+      candidate.step === 2 ? 2 :
+      candidate.step === 3 ? 2 :
+      candidate.step === 4 ? 2 : 1;
     return {
       serviceId: Number.isInteger(candidate.serviceId) ? candidate.serviceId ?? null : null,
       addonIds: Array.isArray(candidate.addonIds)
@@ -97,7 +100,7 @@ export function loadBookingDraft(): BookingDraft {
       masterId: Number.isInteger(candidate.masterId) ? candidate.masterId ?? null : null,
       date: typeof candidate.date === "string" ? candidate.date : "",
       selectedStart: typeof candidate.selectedStart === "string" ? candidate.selectedStart : "",
-      step: validStep ? (candidate.step > 2 ? 2 : candidate.step) : 1
+      step
     };
   } catch {
     return INITIAL_DRAFT;
