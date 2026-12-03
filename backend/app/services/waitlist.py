@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
+from app.config import settings
 from app.database import immediate_session
 from app.models import Master, SalonSettings, Service, Waitlist
 from app.services.notifications import notification_service
@@ -111,7 +112,7 @@ async def notify_waitlist_for_open_slot(
         )
         if row.master_id is not None:
             query += f"&master_id={row.master_id}"
-        link = f"/booking?{query}"
+        link = f"{settings.public_web_url.rstrip('/')}/booking?{query}"
         message = (
             f"В AQUASPA появилось подходящее время {local_time.strftime('%H:%M')} "
             f"на {local_date.isoformat()}. Запись не зарезервирована. "
