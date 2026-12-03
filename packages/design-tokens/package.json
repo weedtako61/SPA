@@ -1,0 +1,14 @@
+{
+  "name": "@aquaspa/design-tokens",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tailwind-preset.cjs": "./tailwind-preset.cjs",
+    "./tokens": "./src/tokens.ts"
+  },
+  "files": [
+    "tailwind-preset.cjs",
+    "src"
+  ]
+}
