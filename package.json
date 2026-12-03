@@ -2,17 +2,18 @@
   "name": "aquaspa-monorepo",
   "version": "1.0.0",
   "private": true,
-  "workspaces": [
-    "frontend-*",
-    "packages/*"
-  ],
+  "workspaces": ["frontend-*", "packages/*"],
   "scripts": {
     "dev:client": "npm run dev --workspace @aquaspa/frontend-client",
     "dev:admin": "npm run dev --workspace @aquaspa/frontend-admin",
     "build:client": "npm run build --workspace @aquaspa/frontend-client",
     "build:admin": "npm run build --workspace @aquaspa/frontend-admin",
     "test:client": "npm run test --workspace @aquaspa/frontend-client",
-    "gen:api": "npm run gen:api --workspace @aquaspa/frontend-client"
+    "gen:api": "npm run gen:api --workspace @aquaspa/frontend-client",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f --tail=200"
   },
   "engines": {
     "node": ">=20.18.0",
