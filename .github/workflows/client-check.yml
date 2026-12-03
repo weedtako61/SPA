@@ -1,0 +1,40 @@
+name: AQUASPA client checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend-client/**"
+      - "packages/design-tokens/**"
+      - "package.json"
+      - ".github/workflows/client-check.yml"
+  pull_request:
+    paths:
+      - "frontend-client/**"
+      - "packages/design-tokens/**"
+      - "package.json"
+      - ".github/workflows/client-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20.18.1"
+          cache: npm
+      - name: Install workspaces
+        run: npm install --no-audit --no-fund
+      - name: Type-check and build client
+        env:
+          VITE_PUBLIC_WEB_URL: https://aquaspa.example
+        run: npm run build --workspace @aquaspa/frontend-client
+      - name: Run booking logic tests
+        run: npm run test --workspace @aquaspa/frontend-client
