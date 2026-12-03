@@ -107,6 +107,7 @@ export function BookingPage() {
         ? Number(searchParams.get("master_id"))
         : stored.masterId,
       date: queryDate && /^\d{4}-\d{2}-\d{2}$/.test(queryDate) ? queryDate : stored.date,
+      selectedStart: searchParams.get("time") ? "" : stored.selectedStart,
       step: queryDate && searchParams.get("time") ? 2 : stored.step
     };
   });
