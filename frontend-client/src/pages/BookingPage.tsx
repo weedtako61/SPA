@@ -134,7 +134,11 @@ export function BookingPage() {
         ...current,
         serviceId: matching.id,
         addonIds: [],
-        masterId: null,
+        masterId: searchParams.get("master_id") &&
+          Number.isInteger(Number(searchParams.get("master_id"))) &&
+          Number(searchParams.get("master_id")) > 0
+          ? Number(searchParams.get("master_id"))
+          : null,
         selectedStart: "",
         step: searchParams.get("date") && searchParams.get("time") ? 2 : 1
       }));
