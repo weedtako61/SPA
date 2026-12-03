@@ -5,6 +5,7 @@ export interface BookingDraft {
   addonIds: number[];
   masterId: number | null;
   date: string;
+  selectedStart: string;
   step: 1 | 2 | 3 | 4;
 }
 
@@ -27,6 +28,7 @@ export const INITIAL_DRAFT: BookingDraft = {
   addonIds: [],
   masterId: null,
   date: "",
+  selectedStart: "",
   step: 1
 };
 
@@ -71,6 +73,7 @@ export function saveBookingDraft(draft: BookingDraft): void {
     addonIds: [...new Set(draft.addonIds)],
     masterId: draft.masterId,
     date: draft.date,
+    selectedStart: draft.selectedStart,
     step: draft.step
   };
   window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(safeDraft));
@@ -93,6 +96,7 @@ export function loadBookingDraft(): BookingDraft {
         : [],
       masterId: Number.isInteger(candidate.masterId) ? candidate.masterId ?? null : null,
       date: typeof candidate.date === "string" ? candidate.date : "",
+      selectedStart: typeof candidate.selectedStart === "string" ? candidate.selectedStart : "",
       step: validStep ? candidate.step : 1
     };
   } catch {
