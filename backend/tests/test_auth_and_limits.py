@@ -1,0 +1,158 @@
+"""Admin authentication, CSRF, role authorization and rate-limit integration tests."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from argon2 import PasswordHasher
+from sqlalchemy import select
+
+from app.database import SessionFactory
+from app.models import AdminLoginAttempt, AdminUser, AdminSession
+from app.security.rate_limit import limiter
+from app.services.auth import (
+    AuthenticationError,
+    login_admin,
+    rotate_refresh_session,
+)
+
+
+async def create_owner() -> tuple[int, str]:
+    email = "owner@example.test"
+    password = "a-very-long-test-password-903!"
+    async with SessionFactory() as session:
+        admin = AdminUser(
+            email=email,
+            password_hash=PasswordHasher().hash(password),
+            role="owner",
+            is_active=True,
+        )
+        session.add(admin)
+        await session.commit()
+        await session.refresh(admin)
+        return admin.id, password
+
+
+@pytest.mark.asyncio
+async def test_argon2_login_and_refresh_rotation() -> None:
+    admin_id, password = await create_owner()
+    admin, pair = await login_admin("owner@example.test", password, "198.51.100.8")
+    assert admin.id == admin_id
+    assert pair["access_token"]
+    assert pair["refresh_token"]
+
+    refreshed_admin, rotated = await rotate_refresh_session(str(pair["refresh_token"]))
+    assert refreshed_admin.id == admin_id
+    assert rotated["refresh_token"] != pair["refresh_token"]
+
+    with pytest.raises(AuthenticationError):
+        await rotate_refresh_session(str(pair["refresh_token"]))
+
+    async with SessionFactory() as session:
+        rows = list((await session.scalars(select(AdminSession))).all())
+        assert len(rows) == 2
+        active_rows = [row for row in rows if row.revoked_at is None]
+        assert active_rows
+        assert active_rows[0].refresh_jti_hash == rotated["refresh_jti_hash"]
+
+
+@pytest.mark.asyncio
+async def test_login_lockout_is_persisted_by_email_and_ip() -> None:
+    await create_owner()
+    for attempt in range(4):
+        with pytest.raises(AuthenticationError) as error:
+            await login_admin("owner@example.test", "wrong-password", "198.51.100.9")
+        assert error.value.status_code == 401
+    with pytest.raises(AuthenticationError) as locked:
+        await login_admin("owner@example.test", "wrong-password", "198.51.100.9")
+    assert locked.value.status_code == 429
+
+    async with SessionFactory() as session:
+        row = await session.scalar(select(AdminLoginAttempt))
+        assert row is not None
+        assert row.failed_count == 5
+        assert row.locked_until is not None
+
+
+@pytest.mark.asyncio
+async def test_admin_routes_require_session_and_csrf(api_client) -> None:
+    unauthenticated = await api_client.get("/api/v1/admin/services")
+    assert unauthenticated.status_code == 401
+
+    csrf_response = await api_client.get("/api/v1/admin/auth/csrf")
+    assert csrf_response.status_code == 200
+    csrf_token = csrf_response.json()["csrf_token"]
+
+    csrf_missing = await api_client.post(
+        "/api/v1/admin/auth/login",
+        json={"email": "owner@example.test", "password": "password"},
+        headers={"X-Login-Email": "owner@example.test"},
+    )
+    assert csrf_missing.status_code == 403
+
+    _, password = await create_owner()
+    login_response = await api_client.post(
+        "/api/v1/admin/auth/login",
+        json={"email": "owner@example.test", "password": password},
+        headers={
+            "X-CSRF-Token": csrf_token,
+            "X-Login-Email": "owner@example.test",
+        },
+    )
+    assert login_response.status_code == 200
+
+    me = await api_client.get("/api/v1/admin/auth/me")
+    assert me.status_code == 200
+    assert me.json()["role"] == "owner"
+
+    protected_mutation = await api_client.post(
+        "/api/v1/admin/rooms",
+        json={
+            "name": "Тестовая комната",
+            "zone_type": "spa_room",
+            "temp_c": 35,
+            "humidity_pct": 50,
+            "capacity": 2,
+            "is_active": True,
+        },
+    )
+    assert protected_mutation.status_code == 403
+
+    allowed_mutation = await api_client.post(
+        "/api/v1/admin/rooms",
+        json={
+            "name": "Тестовая комната",
+            "zone_type": "spa_room",
+            "temp_c": 35,
+            "humidity_pct": 50,
+            "capacity": 2,
+            "is_active": True,
+        },
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert allowed_mutation.status_code == 201
+
+    logout = await api_client.post(
+        "/api/v1/admin/auth/logout",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert logout.status_code == 200
+    assert (await api_client.get("/api/v1/admin/services")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_public_availability_rate_limit_is_enforced(api_client) -> None:
+    limiter.reset()
+    try:
+        params = {
+            "service_id": 999999,
+            "date": (datetime.now(UTC).date() + timedelta(days=2)).isoformat(),
+        }
+        statuses = []
+        for _ in range(61):
+            response = await api_client.get("/api/v1/availability", params=params)
+            statuses.append(response.status_code)
+        assert statuses.count(429) >= 1
+    finally:
+        limiter.reset()
