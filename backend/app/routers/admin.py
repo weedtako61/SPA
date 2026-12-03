@@ -863,19 +863,19 @@ async def upload_promo_media(
         relative_path = await save_upload(file, kind)
     except UploadError as exc:
         raise HTTPException(status_code=415, detail={"code": "upload_rejected", "message": str(exc)}) from exc
-    old_path: str | None
+    old_paths: list[str | None] = []
     if kind == "poster":
-        old_path = row.poster_url
+        old_paths.append(row.poster_url)
         row.poster_url = relative_path
-    elif Path(relative_path).suffix == ".webm":
-        old_path = row.webm_url
-        row.webm_url = relative_path
     else:
-        old_path = row.video_url
-        row.video_url = relative_path
+        old_paths.extend((row.video_url, row.webm_url))
+        row.video_url = relative_path if Path(relative_path).suffix == ".mp4" else None
+        row.webm_url = relative_path if Path(relative_path).suffix == ".webm" else None
     _audit(session, admin, f"upload:{kind}", "promo_video", slot_key)
     await session.commit()
-    await remove_media(old_path)
+    for old_path in old_paths:
+        if old_path and old_path != relative_path:
+            await remove_media(old_path)
     return {"slot_key": slot_key, "kind": kind, "path": relative_path}
 
 
