@@ -127,7 +127,7 @@ async def test_parallel_requests_for_same_slot_create_exactly_one_booking() -> N
 
 
 @pytest.mark.asyncio
-async def test_booking_conflict_predicate_is_symmetric(db_session) -> None:
+async def test_booking_conflict_predicate_is_symmetric(db_session: AsyncSession) -> None:
     service = await find_service(db_session, "kedrovaya-sauna")
     room = await db_session.scalar(
         select(Room).where(Room.name == "Кедровая сауна")
@@ -174,7 +174,7 @@ async def test_booking_conflict_predicate_is_symmetric(db_session) -> None:
 
 
 @pytest.mark.asyncio
-async def test_room_time_block_excludes_overlapping_slots_but_not_boundary(db_session) -> None:
+async def test_room_time_block_excludes_overlapping_slots_but_not_boundary(db_session: AsyncSession) -> None:
     service = await find_service(db_session, "kedrovaya-sauna")
     room = await db_session.scalar(
         select(Room).where(Room.name == "Кедровая сауна")
@@ -204,7 +204,7 @@ async def test_room_time_block_excludes_overlapping_slots_but_not_boundary(db_se
 
 
 @pytest.mark.asyncio
-async def test_master_schedule_boundary_includes_buffer(db_session) -> None:
+async def test_master_schedule_boundary_includes_buffer(db_session: AsyncSession) -> None:
     service = await find_service(db_session, "korolevskiy-hammam")
     master = await db_session.scalar(
         select(Master).where(Master.full_name == "Мария Белова")
@@ -239,7 +239,7 @@ async def test_master_schedule_boundary_includes_buffer(db_session) -> None:
 
 
 @pytest.mark.asyncio
-async def test_pending_ttl_and_health_notes_retention(db_session) -> None:
+async def test_pending_ttl_and_health_notes_retention(db_session: AsyncSession) -> None:
     service = await find_service(db_session, "kedrovaya-sauna")
     room = await db_session.scalar(
         select(Room).where(Room.name == "Кедровая сауна")
@@ -280,7 +280,7 @@ async def test_pending_ttl_and_health_notes_retention(db_session) -> None:
 
 
 @pytest.mark.asyncio
-async def test_booking_state_machine_rejects_invalid_transitions(db_session) -> None:
+async def test_booking_state_machine_rejects_invalid_transitions(db_session: AsyncSession) -> None:
     service = await find_service(db_session, "kedrovaya-sauna")
     room = await db_session.scalar(
         select(Room).where(Room.name == "Кедровая сауна")
