@@ -16,6 +16,7 @@ export interface BookingGuest {
   healthNotes: string;
   contraindicationsAck: boolean;
   personalDataConsent: boolean;
+  honeypot: string;
 }
 
 export interface BookingQuote {
@@ -131,7 +132,7 @@ export function buildBookingPayload(
     health_notes: guest.healthNotes.trim() || null,
     contraindications_ack: guest.contraindicationsAck,
     personal_data_consent: guest.personalDataConsent,
-    honeypot: ""
+    honeypot: guest.honeypot
   };
 }
 
