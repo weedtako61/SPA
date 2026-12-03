@@ -48,11 +48,11 @@ def install_error_handlers(app: FastAPI) -> None:
     async def unexpected_error_handler(
         request: Request, exc: Exception
     ) -> JSONResponse:
-        logger.exception(
-            "unhandled_request_error path=%s method=%s",
+        logger.error(
+            "unhandled_request_error path=%s method=%s error_type=%s",
             request.url.path,
             request.method,
-            exc_info=exc,
+            type(exc).__name__,
         )
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
