@@ -101,10 +101,13 @@ export function BookingPage() {
     const queryDate = searchParams.get("date");
     return {
       ...stored,
-      masterId: searchParams.get("master_id")
+      masterId: searchParams.get("master_id") &&
+        Number.isInteger(Number(searchParams.get("master_id"))) &&
+        Number(searchParams.get("master_id")) > 0
         ? Number(searchParams.get("master_id"))
         : stored.masterId,
-      date: queryDate && /^\d{4}-\d{2}-\d{2}$/.test(queryDate) ? queryDate : stored.date
+      date: queryDate && /^\d{4}-\d{2}-\d{2}$/.test(queryDate) ? queryDate : stored.date,
+      step: queryDate && searchParams.get("time") ? 2 : stored.step
     };
   });
   const [guest, setGuest] = useState<BookingGuest>(initialGuest);
@@ -132,14 +135,18 @@ export function BookingPage() {
         addonIds: [],
         masterId: null,
         selectedStart: "",
-        step: 1
+        step: searchParams.get("date") && searchParams.get("time") ? 2 : 1
       }));
     }
   }, [services, serviceFromUrl, draft.serviceId]);
 
   useEffect(() => {
-    saveBookingDraft(draft);
-  }, [draft]);
+    if (result) {
+      clearBookingDraft();
+    } else {
+      saveBookingDraft(draft);
+    }
+  }, [draft, result]);
 
   const service = services.find((item) => item.id === draft.serviceId);
   const mastersQuery = useQuery({
