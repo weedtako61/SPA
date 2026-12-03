@@ -206,3 +206,21 @@ async def test_security_headers_prevent_caching_and_referrer_leakage(
     assert "default-src 'self'" in response.headers["content-security-policy"]
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
+
+
+@pytest.mark.asyncio
+async def test_empty_video_slots_are_hidden_unless_preview_is_requested(
+    api_client: AsyncClient,
+) -> None:
+    public_slots = await api_client.get("/api/v1/promo-videos")
+    assert public_slots.status_code == 200
+    assert public_slots.json() == []
+
+    preview_slots = await api_client.get(
+        "/api/v1/promo-videos",
+        params={"preview": "true"},
+    )
+    assert preview_slots.status_code == 200
+    assert len(preview_slots.json()) == 4
+    assert all(item["video_url"] is None for item in preview_slots.json())
+    assert all(item["is_active"] is False for item in preview_slots.json())
