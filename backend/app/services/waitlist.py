@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from app.config import settings
 from app.database import immediate_session
 from app.models import Master, SalonSettings, Service, Waitlist
 from app.services.notifications import notification_service
