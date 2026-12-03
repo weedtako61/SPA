@@ -34,7 +34,10 @@ try {
     throw new Error("Не найден пустой корневой элемент для prerender");
   }
 
-  const prerendered = indexHtml
+  const cleanHtml = indexHtml
+    .replace(/<title>[\\s\\S]*?<\\/title>/i, "")
+    .replace(/<link rel="canonical" href="[^"]*"\\s*\\/?>/i, "");
+  const prerendered = cleanHtml
     .replace("</head>", `${rendered.head}\n  </head>`)
     .replace(
       rootMarker,
