@@ -165,7 +165,10 @@ class WaitlistCreate(BaseModel):
     @field_validator("guest_name")
     @classmethod
     def normalize_name(cls, value: str) -> str:
-        return " ".join(value.split())
+        normalized = " ".join(value.split())
+        if len(normalized) < 2:
+            raise ValueError("Укажите имя не короче двух символов")
+        return normalized
 
     @field_validator("guest_phone")
     @classmethod
