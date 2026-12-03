@@ -1,1 +1,1 @@
-"""Security primitives are added with the authentication stage."""
+"""Authentication, authorization and request security package."""
