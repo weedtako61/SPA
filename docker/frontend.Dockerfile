@@ -23,7 +23,9 @@ ENV VITE_PUBLIC_WEB_URL=${VITE_PUBLIC_WEB_URL} \
 RUN npm run build:client && npm run build:admin
 
 FROM nginx:1.27.3-alpine
+RUN mkdir -p /etc/nginx/snippets
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/aquaspa-security-headers.conf /etc/nginx/snippets/aquaspa-security-headers.conf
 COPY --from=build /repo/frontend-client/dist /usr/share/nginx/html/
 COPY --from=build /repo/frontend-admin/dist /usr/share/nginx/html/admin/
 RUN mkdir -p /data/media && chown -R nginx:nginx /usr/share/nginx/html
