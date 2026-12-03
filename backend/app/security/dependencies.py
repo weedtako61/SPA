@@ -100,3 +100,9 @@ def login_rate_key(request: Request) -> str:
     email = request.headers.get("X-Login-Email", "").strip().lower()
     email_digest = hashlib.sha256(email.encode("utf-8")).hexdigest()[:20]
     return f"{client_ip}:{email_digest}"
+
+
+async def csrf_if_mutating(request: Request) -> None:
+    """Validate double-submit CSRF only for state-changing HTTP methods."""
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        await csrf_protect(request)
