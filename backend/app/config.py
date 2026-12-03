@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import field_validator, model_validator
@@ -53,6 +54,14 @@ class Settings(BaseSettings):
 
     turnstile_secret_key: str | None = None
 
+    @field_validator("public_web_url")
+    @classmethod
+    def validate_public_web_url(cls, value: str) -> str:
+        parsed = urlparse(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("PUBLIC_WEB_URL must be an absolute HTTP(S) URL")
+        return value.rstrip("/")
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: str) -> str:
@@ -88,6 +97,8 @@ class Settings(BaseSettings):
         smtp_values = (self.smtp_host, self.smtp_from_email)
         if any(smtp_values) and not all(smtp_values):
             raise ValueError("SMTP_HOST and SMTP_FROM_EMAIL must be configured together")
+        if bool(self.smtp_username) != bool(self.smtp_password):
+            raise ValueError("SMTP_USERNAME and SMTP_PASSWORD must be configured together")
         if self.app_env == "production":
             if (
                 len(self.secret_key) < 32
