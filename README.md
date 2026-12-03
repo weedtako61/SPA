@@ -4,7 +4,7 @@
 
 ## Текущий статус
 
-Выполнены этапы 1 и 2: backend-каркас, полные Alembic-миграции, модели и seed; слот-сервис, транзакционное бронирование с Idempotency-Key, публичные endpoints, Argon2/JWT-сессии, CSRF, блокировка входа, административные CRUD endpoints, аудит, потоковые загрузки, лист ожидания, SMTP/console уведомления и фоновая очистка.
+Выполнены этапы 1–3: backend API и безопасность, общий пакет дизайн-токенов и React-клиент с каталогом, атмосферными видео, мастерами, FAQ, политикой конфиденциальности и четырёхшаговой онлайн-записью. Административный frontend (Vue), Docker/Nginx и production deployment остаются на этапах 4–5.
 
 ## Локальная подготовка backend
 
@@ -31,6 +31,29 @@ API health endpoint доступен по адресу http://127.0.0.1:8000/hea
 
     cd backend
     pytest
+
+## Локальная подготовка frontend
+
+Требуется Node.js 20.18+ и npm 10.8+.
+
+Из корня репозитория:
+
+    npm install
+    cp frontend-client/.env.example frontend-client/.env
+    npm run dev:client
+
+React-клиент откроется на http://localhost:5173. Vite проксирует /api и /media на backend http://127.0.0.1:8000. Поэтому сначала запустите backend по инструкциям выше, затем frontend.
+
+Проверки клиента:
+
+    npm run build:client
+    npm run test:client
+
+Генерация TypeScript API типов из OpenAPI (backend должен быть запущен, development OpenAPI включён):
+
+    npm run gen:api
+
+Для production prerender главной страницы, sitemap.xml и robots.txt создаются в ходе client build. Укажите VITE_PUBLIC_WEB_URL, VITE_SALON_PHONE, VITE_SALON_ADDRESS, VITE_SALON_MAP_URL и VITE_SALON_HOURS в окружении frontend build.
 
 ## Команды CLI
 
@@ -61,7 +84,7 @@ API health endpoint доступен по адресу http://127.0.0.1:8000/hea
 
 Для production задайте случайный SECRET_KEY длиной не менее 32 символов и только HTTPS CORS origins.
 
-## Структура этапа 1
+## Структура монорепозитория после этапа 3
 
     .
     ├── backend/
@@ -81,6 +104,19 @@ API health endpoint доступен по адресу http://127.0.0.1:8000/hea
     │   ├── requirements.txt
     │   ├── requirements.lock
     │   └── pyproject.toml
+    ├── frontend-client/
+    │   ├── src/
+    │   │   ├── api/
+    │   │   ├── components/
+    │   │   ├── features/booking/
+    │   │   ├── pages/
+    │   │   └── styles.css
+    │   ├── scripts/
+    │   └── package.json
+    ├── packages/
+    │   └── design-tokens/
+    ├── .github/workflows/
+    │   └── client-check.yml
     ├── docs/
     │   └── DECISIONS.md
     ├── .env.example
@@ -109,4 +145,8 @@ API health endpoint доступен по адресу http://127.0.0.1:8000/hea
     pip install pip-audit
     pip-audit -r backend/requirements.lock
 
-Frontend npm audit команды появятся вместе с npm lock-файлами на этапах 3 и 4.
+Для frontend после установки npm dependencies:
+
+    npm audit --omit=dev
+
+Команда gen:api генерирует frontend-client/src/api/openapi.d.ts из запущенного FastAPI OpenAPI. На этапе 5 будут добавлены итоговые npm lock-файлы и единый запуск монорепозитория.
