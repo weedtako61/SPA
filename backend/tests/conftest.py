@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from httpx import AsyncClient
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import delete
@@ -53,8 +54,8 @@ async def db_session() -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture
-async def api_client() -> AsyncIterator[object]:
-    from httpx import ASGITransport, AsyncClient
+async def api_client() -> AsyncIterator[AsyncClient]:
+    from httpx import ASGITransport
 
     from app.main import app
 
