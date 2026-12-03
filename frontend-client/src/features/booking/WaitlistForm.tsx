@@ -12,6 +12,7 @@ export function WaitlistForm({ serviceId, masterId, date }: WaitlistFormProps) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const mutation = useMutation({
     mutationFn: () =>
       api.createWaitlist({
@@ -23,7 +24,7 @@ export function WaitlistForm({ serviceId, masterId, date }: WaitlistFormProps) {
         guest_name: name.trim(),
         guest_phone: phone.trim(),
         guest_email: email.trim() || null,
-        honeypot: ""
+        honeypot
       })
   });
 
@@ -66,6 +67,16 @@ export function WaitlistForm({ serviceId, masterId, date }: WaitlistFormProps) {
           {mutation.error instanceof ApiError ? mutation.error.message : "Не удалось отправить запрос. Попробуйте ещё раз."}
         </p>
       ) : null}
+      <label className="honeypot-field" aria-hidden="true">
+        Оставьте это поле пустым
+        <input
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={honeypot}
+          onChange={(event) => setHoneypot(event.target.value)}
+        />
+      </label>
       <button className="button button-primary" type="submit" disabled={mutation.isPending}>
         {mutation.isPending ? "Отправляем…" : "Встать в лист ожидания"}
       </button>
