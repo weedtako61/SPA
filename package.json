@@ -8,7 +8,9 @@
   ],
   "scripts": {
     "dev:client": "npm run dev --workspace @aquaspa/frontend-client",
+    "dev:admin": "npm run dev --workspace @aquaspa/frontend-admin",
     "build:client": "npm run build --workspace @aquaspa/frontend-client",
+    "build:admin": "npm run build --workspace @aquaspa/frontend-admin",
     "test:client": "npm run test --workspace @aquaspa/frontend-client",
     "gen:api": "npm run gen:api --workspace @aquaspa/frontend-client"
   },
