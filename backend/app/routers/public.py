@@ -114,6 +114,7 @@ async def list_services(
         count_statement = count_statement.where(ServiceCategory.slug == category)
 
     total = int(await session.scalar(count_statement) or 0)
+    salon = await session.get(SalonSettings, 1)
     result = await session.execute(
         statement.order_by(Service.sort_order, Service.id)
         .offset((page - 1) * page_size)
@@ -167,7 +168,13 @@ async def list_services(
                 ],
             }
         )
-    return {"items": items, "page": page, "page_size": page_size, "total": total}
+    return {
+        "items": items,
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+        "currency": salon.currency if salon else settings.currency,
+    }
 
 
 @router.get("/masters", response_model=list[MasterRead])
