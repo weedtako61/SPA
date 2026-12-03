@@ -33,6 +33,7 @@ class Settings(BaseSettings):
         "http://localhost:5174",
     ]
     media_root: str = "media"
+    public_web_url: str = "http://localhost:5173"
     policy_version: str = "2026-12-03"
     health_notes_retention_days: int = 30
 
@@ -95,6 +96,8 @@ class Settings(BaseSettings):
                 raise ValueError("Production SECRET_KEY must be a random value of 32+ characters")
             if any(not origin.startswith("https://") for origin in self.cors_origins):
                 raise ValueError("Production CORS_ORIGINS must contain HTTPS origins only")
+            if not self.public_web_url.startswith("https://"):
+                raise ValueError("Production PUBLIC_WEB_URL must use HTTPS")
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be enabled in production")
         return self
