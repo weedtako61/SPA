@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownRight, ArrowUpRight, Leaf, Waves } from "lucide-react";
+import { ArrowDownRight, Leaf, Waves } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { Faq } from "../components/Faq";
