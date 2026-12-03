@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -132,8 +133,6 @@ async def rotate_refresh_session(refresh_token: str) -> tuple[AdminUser, dict[st
         admin = await session.get(AdminUser, admin_id)
         now = datetime.now(UTC)
         token_jti = str(payload["jti"])
-        import hmac
-
         if (
             admin_session is None
             or admin is None
