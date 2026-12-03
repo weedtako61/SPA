@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from collections.abc import AsyncIterator, Iterator
 import sys
 from pathlib import Path
 
@@ -11,7 +12,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import delete
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
@@ -25,7 +26,7 @@ from app.services.seed import seed_reference_data
 
 
 @pytest.fixture(scope="session", autouse=True)
-def migrate_schema():
+def migrate_schema() -> Iterator[None]:
     database_file = BACKEND_ROOT / "aquaspa-test.db"
     for suffix in ("", "-wal", "-shm"):
         Path(f"{database_file}{suffix}").unlink(missing_ok=True)
@@ -38,7 +39,7 @@ def migrate_schema():
 
 
 @pytest.fixture(autouse=True)
-async def reset_database(migrate_schema) -> None:
+async def reset_database(migrate_schema: None) -> None:
     async with engine.begin() as connection:
         for table in reversed(Base.metadata.sorted_tables):
             await connection.execute(delete(table))
@@ -46,13 +47,13 @@ async def reset_database(migrate_schema) -> None:
 
 
 @pytest.fixture
-async def db_session() -> AsyncSession:
+async def db_session() -> AsyncIterator[AsyncSession]:
     async with SessionFactory() as session:
         yield session
 
 
 @pytest.fixture
-async def api_client():
+async def api_client() -> AsyncIterator[object]:
     from httpx import ASGITransport, AsyncClient
 
     from app.main import app
