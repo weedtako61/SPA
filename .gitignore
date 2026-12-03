@@ -19,6 +19,8 @@ htmlcov/
 
 # Runtime media and logs
 media/
+!backend/media/
+!backend/media/.gitkeep
 *.log
 
 # Node
