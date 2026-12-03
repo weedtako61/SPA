@@ -1,1 +1,1 @@
-"""FastAPI routers are registered as API features are implemented."""
+"""Public and administrator FastAPI route package."""
