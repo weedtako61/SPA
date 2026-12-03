@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
-    """Runtime settings. Production secrets must be supplied through the environment."""
+    """Runtime settings. Production secrets must be supplied through environment variables."""
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
@@ -28,10 +28,29 @@ class Settings(BaseSettings):
     secret_key: str = "development-only-change-this-secret-key"
     currency: str = "RUB"
     salon_timezone: str = "Europe/Moscow"
-    cors_origins: list[str] = ["http://localhost:5173", "http://localhost:5174"]
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://localhost:5174",
+    ]
     media_root: str = "media"
     policy_version: str = "2026-12-03"
     health_notes_retention_days: int = 30
+
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    access_token_minutes: int = 30
+    refresh_token_days: int = 14
+    cookie_secure: bool = True
+    login_lockout_threshold: int = 5
+    login_lockout_minutes: int = 15
+
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str | None = None
+    smtp_use_tls: bool = True
+
+    turnstile_secret_key: str | None = None
 
     @field_validator("database_url")
     @classmethod
@@ -58,7 +77,16 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
-    def validate_production_secrets(self) -> Settings:
+    def validate_settings(self) -> Settings:
+        if self.access_token_minutes < 1 or self.refresh_token_days < 1:
+            raise ValueError("JWT lifetimes must be positive")
+        if self.login_lockout_threshold < 1 or self.login_lockout_minutes < 1:
+            raise ValueError("Login lockout settings must be positive")
+        if self.health_notes_retention_days < 1:
+            raise ValueError("HEALTH_NOTES_RETENTION_DAYS must be positive")
+        smtp_values = (self.smtp_host, self.smtp_from_email)
+        if any(smtp_values) and not all(smtp_values):
+            raise ValueError("SMTP_HOST and SMTP_FROM_EMAIL must be configured together")
         if self.app_env == "production":
             if (
                 len(self.secret_key) < 32
@@ -67,8 +95,8 @@ class Settings(BaseSettings):
                 raise ValueError("Production SECRET_KEY must be a random value of 32+ characters")
             if any(not origin.startswith("https://") for origin in self.cors_origins):
                 raise ValueError("Production CORS_ORIGINS must contain HTTPS origins only")
-        if self.health_notes_retention_days < 1:
-            raise ValueError("HEALTH_NOTES_RETENTION_DAYS must be positive")
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE must be enabled in production")
         return self
 
     @property
