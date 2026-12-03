@@ -482,18 +482,25 @@ async def deactivate_master(
 async def admin_schedules(
     session: Annotated[AsyncSession, Depends(get_session)],
     master_id: int | None = Query(default=None, ge=1),
-) -> list[dict[str, object]]:
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict[str, object]:
     statement = select(MasterSchedule)
+    count_statement = select(func.count(MasterSchedule.id))
     if master_id is not None:
         statement = statement.where(MasterSchedule.master_id == master_id)
-    rows = list((await session.scalars(statement.order_by(
-        MasterSchedule.master_id, MasterSchedule.weekday
-    ))).all())
-    return [
+        count_statement = count_statement.where(MasterSchedule.master_id == master_id)
+    total = int(await session.scalar(count_statement) or 0)
+    rows = list((await session.scalars(
+        statement.order_by(MasterSchedule.master_id, MasterSchedule.weekday)
+        .offset((page - 1) * page_size).limit(page_size)
+    )).all())
+    items = [
         {"id": row.id, "master_id": row.master_id, "weekday": row.weekday,
          "start_time": row.start_time.isoformat(), "end_time": row.end_time.isoformat()}
         for row in rows
     ]
+    return _pagination(page, page_size, total, items)
 
 
 @router.post("/schedules", status_code=status.HTTP_201_CREATED)
@@ -549,20 +556,43 @@ async def admin_time_blocks(
     session: Annotated[AsyncSession, Depends(get_session)],
     date_from: date | None = None,
     date_to: date | None = None,
-) -> list[dict[str, object]]:
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict[str, object]:
     statement = select(TimeBlock)
+    count_statement = select(func.count(TimeBlock.id))
     salon = await session.get(SalonSettings, 1)
     zone = ZoneInfo(salon.salon_timezone if salon else settings.salon_timezone)
-    if date_from:
-        statement = statement.where(TimeBlock.start_at >= datetime.combine(date_from, time.min, zone).astimezone(UTC))
-    if date_to:
-        statement = statement.where(TimeBlock.start_at < datetime.combine(date_to + timedelta(days=1), time.min, zone).astimezone(UTC))
-    rows = list((await session.scalars(statement.order_by(TimeBlock.start_at))).all())
-    return [
+    start_utc = (
+        datetime.combine(date_from, time.min, zone).astimezone(UTC)
+        if date_from else None
+    )
+    end_utc = (
+        datetime.combine(date_to + timedelta(days=1), time.min, zone).astimezone(UTC)
+        if date_to else None
+    )
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_date_range", "message": "Начальная дата позже конечной"},
+        )
+    if start_utc is not None:
+        statement = statement.where(TimeBlock.end_at > start_utc)
+        count_statement = count_statement.where(TimeBlock.end_at > start_utc)
+    if end_utc is not None:
+        statement = statement.where(TimeBlock.start_at < end_utc)
+        count_statement = count_statement.where(TimeBlock.start_at < end_utc)
+    total = int(await session.scalar(count_statement) or 0)
+    rows = list((await session.scalars(
+        statement.order_by(TimeBlock.start_at)
+        .offset((page - 1) * page_size).limit(page_size)
+    )).all())
+    items = [
         {"id": row.id, "master_id": row.master_id, "room_id": row.room_id,
          "start_at": row.start_at, "end_at": row.end_at, "reason": row.reason}
         for row in rows
     ]
+    return _pagination(page, page_size, total, items)
 
 
 @router.post("/time-blocks", status_code=status.HTTP_201_CREATED)
@@ -856,7 +886,7 @@ async def patch_promo_video(
     row = await session.scalar(select(PromoVideo).where(PromoVideo.slot_key == slot_key))
     if row is None:
         raise HTTPException(status_code=404, detail={"code": "slot_not_found", "message": "Видеослот не найден"})
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    for key, value in payload.model_dump(exclude_unset=True, exclude_none=True).items():
         setattr(row, key, value)
     _audit(session, admin, "update", "promo_video", slot_key)
     await session.commit()
@@ -889,7 +919,7 @@ async def patch_salon_settings(
     row = await session.get(SalonSettings, 1)
     if row is None:
         raise HTTPException(status_code=404, detail={"code": "settings_missing", "message": "Настройки салона не созданы"})
-    values = payload.model_dump(exclude_unset=True)
+    values = payload.model_dump(exclude_unset=True, exclude_none=True)
     if "salon_timezone" in values:
         try:
             ZoneInfo(values["salon_timezone"])
