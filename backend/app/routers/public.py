@@ -8,7 +8,7 @@ from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -67,7 +67,10 @@ async def list_promo_videos(
 ) -> list[dict[str, object]]:
     statement = select(PromoVideo)
     if not preview:
-        statement = statement.where(PromoVideo.is_active.is_(True))
+        statement = statement.where(
+            PromoVideo.is_active.is_(True),
+            or_(PromoVideo.video_url.is_not(None), PromoVideo.webm_url.is_not(None)),
+        )
     rows = list(
         (
             await session.scalars(
