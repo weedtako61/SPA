@@ -663,6 +663,11 @@ async def admin_bookings(
         .outerjoin(Master, Master.id == Booking.master_id)
     )
     count_statement = select(func.count(Booking.id))
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_date_range", "message": "Начальная дата позже конечной"},
+        )
     salon = await session.get(SalonSettings, 1)
     zone = ZoneInfo(salon.salon_timezone if salon else settings.salon_timezone)
     if date_from:
