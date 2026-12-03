@@ -6,6 +6,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
+import logging
+
+logger = logging.getLogger("aquaspa.errors")
 from starlette import status
 
 
@@ -39,6 +42,21 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content={"code": "validation_error", "message": message},
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected_error_handler(
+        request: Request, exc: Exception
+    ) -> JSONResponse:
+        logger.exception(
+            "unhandled_request_error path=%s method=%s",
+            request.url.path,
+            request.method,
+            exc_info=exc,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"code": "internal_error", "message": "Внутренняя ошибка сервера"},
         )
 
     @app.exception_handler(RateLimitExceeded)
