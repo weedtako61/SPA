@@ -319,7 +319,7 @@ async def post_booking(
             message=(
                 f"Запись: {result['service_title']}. "
                 f"Код: {result['code']}. Статус: {result['status']}. "
-                f"Отмена: {str(request.base_url).rstrip('/')}{result['cancel_url']}"
+                f"Отмена: {result['cancel_url']}"
             ),
         )
     except Exception as exc:
