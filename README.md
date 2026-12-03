@@ -4,7 +4,7 @@
 
 ## Текущий статус
 
-Выполнены этапы 1–3: backend API и безопасность, общий пакет дизайн-токенов и React-клиент с каталогом, атмосферными видео, мастерами, FAQ, политикой конфиденциальности и четырёхшаговой онлайн-записью. Административный frontend (Vue), Docker/Nginx и production deployment остаются на этапах 4–5.
+Выполнены этапы 1–4: backend API и безопасность, общий пакет дизайн-токенов, React-клиент и Vue 3 административная панель с авторизацией, управлением бронированиями, листом ожидания, ресурсами, графиками, блокировками, медиа, настройками и аудитом. Docker/Nginx и production deployment остаются на этапе 5.
 
 ## Локальная подготовка backend
 
@@ -42,11 +42,14 @@ API health endpoint доступен по адресу http://127.0.0.1:8000/hea
     cp frontend-client/.env.example frontend-client/.env
     npm run dev:client
 
+Для административной панели используйте отдельный терминал и команду `npm run dev:admin`; интерфейс откроется на http://localhost:5174.
+
 React-клиент откроется на http://localhost:5173. Vite проксирует /api и /media на backend http://127.0.0.1:8000. Поэтому сначала запустите backend по инструкциям выше, затем frontend.
 
 Проверки клиента:
 
     npm run build:client
+    npm run build:admin
     npm run test:client
 
 Генерация TypeScript API типов из OpenAPI (backend должен быть запущен, development OpenAPI включён):
@@ -84,7 +87,7 @@ React-клиент откроется на http://localhost:5173. Vite прок�
 
 Для production задайте случайный SECRET_KEY длиной не менее 32 символов и только HTTPS CORS origins.
 
-## Структура монорепозитория после этапа 3
+## Структура монорепозитория после этапа 4
 
     .
     ├── backend/
@@ -104,7 +107,7 @@ React-клиент откроется на http://localhost:5173. Vite прок�
     │   ├── requirements.txt
     │   ├── requirements.lock
     │   └── pyproject.toml
-    ├── frontend-client/
+    ├── frontend-admin/\n    │   ├── src/\n    │   └── package.json\n    ├── frontend-client/
     │   ├── src/
     │   │   ├── api/
     │   │   ├── components/
@@ -136,7 +139,7 @@ React-клиент откроется на http://localhost:5173. Vite прок�
 - Маскирование телефонов в списках, health_notes только в карточке брони, retention — security/pii.py, routers/admin.py, services/background.py.
 - Уведомления через console и SMTP, лист ожидания без автоматического резервирования — services/notifications.py и services/waitlist.py.
 
-Остаются требования следующих этапов: полный UI, клиентская интеграция всех сценариев, Nginx security headers и Range media delivery, Docker, инфраструктурная эксплуатация и финальный checklist. Неприменённые требования не считаются выполненными.
+Остаются требования этапа 5: Nginx security headers и Range media delivery, Docker, инфраструктурная эксплуатация, lock-файлы и финальный checklist. Неприменённые требования не считаются выполненными.
 
 ## Аудит зависимостей
 
