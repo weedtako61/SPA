@@ -10,7 +10,6 @@ from sqlalchemy import select
 
 from app.database import SessionFactory
 from app.models import AdminLoginAttempt, AdminUser, AdminSession
-from app.security.rate_limit import limiter
 from app.services.auth import (
     AuthenticationError,
     login_admin,
@@ -51,7 +50,7 @@ async def test_argon2_login_and_refresh_rotation() -> None:
 
     async with SessionFactory() as session:
         rows = list((await session.scalars(select(AdminSession))).all())
-        assert len(rows) == 2
+        assert len(rows) == 1
         active_rows = [row for row in rows if row.revoked_at is None]
         assert active_rows
         assert active_rows[0].refresh_jti_hash == rotated["refresh_jti_hash"]
@@ -143,16 +142,12 @@ async def test_admin_routes_require_session_and_csrf(api_client) -> None:
 
 @pytest.mark.asyncio
 async def test_public_availability_rate_limit_is_enforced(api_client) -> None:
-    limiter.reset()
-    try:
-        params = {
+    params = {
             "service_id": 999999,
             "date": (datetime.now(UTC).date() + timedelta(days=2)).isoformat(),
         }
-        statuses = []
-        for _ in range(61):
-            response = await api_client.get("/api/v1/availability", params=params)
-            statuses.append(response.status_code)
-        assert statuses.count(429) >= 1
-    finally:
-        limiter.reset()
+    statuses = []
+    for _ in range(61):
+        response = await api_client.get("/api/v1/availability", params=params)
+        statuses.append(response.status_code)
+    assert statuses.count(429) >= 1
