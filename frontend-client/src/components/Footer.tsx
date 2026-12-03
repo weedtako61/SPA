@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, MapPin, Phone } from "lucide-react";
 import { siteConfig } from "../config/site";
 
+const copyrightYear = 2026;
+
 export function Footer() {
   return (
     <footer className="site-footer">
@@ -43,7 +45,7 @@ export function Footer() {
         </div>
       </div>
       <div className="container footer-bottom">
-        <span>© {new Date().getFullYear()} AQUASPA. Все права защищены.</span>
+        <span>© {copyrightYear} AQUASPA. Все права защищены.</span>
         <Link to="/privacy">Политика конфиденциальности</Link>
         <span>Тепло. Тишина. Равновесие.</span>
       </div>
