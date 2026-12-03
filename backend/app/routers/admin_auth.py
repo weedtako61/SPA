@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
 from app.config import settings
 from app.models import AdminUser
@@ -54,7 +54,7 @@ async def login(
     request: Request,
     response: Response,
     payload: AdminLoginRequest,
-    login_email: Annotated[str, __import__("fastapi").Header(alias="X-Login-Email")],
+    login_email: Annotated[str, Header(alias="X-Login-Email")],
 ) -> dict[str, object]:
     """Authenticate by normalized email and set HttpOnly access/refresh cookies."""
 
