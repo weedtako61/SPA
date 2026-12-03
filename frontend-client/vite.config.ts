@@ -17,6 +17,9 @@ export default defineConfig({
       }
     }
   },
+  ssr: {
+    noExternal: ["react-helmet-async"]
+  },
   build: {
     target: "es2022",
     sourcemap: false
