@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 from starlette import status
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("aquaspa.errors")
 
 
 def install_error_handlers(app: FastAPI) -> None:
 
-    @app.exception_handler(HTTPException)
-    async def http_error_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         del request
         code = "request_failed"
         message = "Запрос не выполнен"
