@@ -19,7 +19,7 @@ from app.services.auth import (
 
 
 async def create_owner() -> tuple[int, str]:
-    email = "owner@example.test"
+    email = "owner@example.com"
     password = "a-very-long-test-password-903!"
     async with SessionFactory() as session:
         admin = AdminUser(
@@ -37,7 +37,7 @@ async def create_owner() -> tuple[int, str]:
 @pytest.mark.asyncio
 async def test_argon2_login_and_refresh_rotation() -> None:
     admin_id, password = await create_owner()
-    admin, pair = await login_admin("owner@example.test", password, "198.51.100.8")
+    admin, pair = await login_admin("owner@example.com", password, "198.51.100.8")
     assert admin.id == admin_id
     assert pair["access_token"]
     assert pair["refresh_token"]
@@ -62,10 +62,10 @@ async def test_login_lockout_is_persisted_by_email_and_ip() -> None:
     await create_owner()
     for attempt in range(4):
         with pytest.raises(AuthenticationError) as error:
-            await login_admin("owner@example.test", "wrong-password", "198.51.100.9")
+            await login_admin("owner@example.com", "wrong-password", "198.51.100.9")
         assert error.value.status_code == 401
     with pytest.raises(AuthenticationError) as locked:
-        await login_admin("owner@example.test", "wrong-password", "198.51.100.9")
+        await login_admin("owner@example.com", "wrong-password", "198.51.100.9")
     assert locked.value.status_code == 429
 
     async with SessionFactory() as session:
@@ -86,18 +86,18 @@ async def test_admin_routes_require_session_and_csrf(api_client: AsyncClient) ->
 
     csrf_missing = await api_client.post(
         "/api/v1/admin/auth/login",
-        json={"email": "owner@example.test", "password": "password"},
-        headers={"X-Login-Email": "owner@example.test"},
+        json={"email": "owner@example.com", "password": "password"},
+        headers={"X-Login-Email": "owner@example.com"},
     )
     assert csrf_missing.status_code == 403
 
     _, password = await create_owner()
     login_response = await api_client.post(
         "/api/v1/admin/auth/login",
-        json={"email": "owner@example.test", "password": password},
+        json={"email": "owner@example.com", "password": password},
         headers={
             "X-CSRF-Token": csrf_token,
-            "X-Login-Email": "owner@example.test",
+            "X-Login-Email": "owner@example.com",
         },
     )
     assert login_response.status_code == 200
@@ -161,7 +161,7 @@ async def test_manager_cannot_change_owner_only_salon_settings(
     password = "a-manager-test-password-903!"
     async with SessionFactory() as session:
         manager = AdminUser(
-            email="manager@example.test",
+            email="manager@example.com",
             password_hash=PasswordHasher().hash(password),
             role="manager",
             is_active=True,
@@ -173,10 +173,10 @@ async def test_manager_cannot_change_owner_only_salon_settings(
     csrf_token = csrf_response.json()["csrf_token"]
     login_response = await api_client.post(
         "/api/v1/admin/auth/login",
-        json={"email": "manager@example.test", "password": password},
+        json={"email": "manager@example.com", "password": password},
         headers={
             "X-CSRF-Token": csrf_token,
-            "X-Login-Email": "manager@example.test",
+            "X-Login-Email": "manager@example.com",
         },
     )
     assert login_response.status_code == 200
