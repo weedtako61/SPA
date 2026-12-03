@@ -19,6 +19,7 @@ from app.models import (
     Master,
     PromoVideo,
     Room,
+    SalonSettings,
     Service,
     ServiceCategory,
     master_services,
@@ -216,7 +217,7 @@ async def get_availability(
     return {
         "service_id": service_id,
         "date": date_value,
-        "timezone": settings.salon_timezone,
+        "timezone": (await session.get(SalonSettings, 1)).salon_timezone,
         "slots": slots,
     }
 
