@@ -48,7 +48,8 @@ const initialGuest: BookingGuest = {
   email: "",
   healthNotes: "",
   contraindicationsAck: false,
-  personalDataConsent: false
+  personalDataConsent: false,
+  honeypot: ""
 };
 
 function StepProgress({ step }: { step: BookingDraft["step"] }) {
@@ -225,6 +226,7 @@ export function BookingPage() {
   );
 
   function chooseService(nextService: SpaService) {
+    idempotencyKey.current = null;
     setDraft((current) => ({
       ...current,
       serviceId: nextService.id,
@@ -238,6 +240,15 @@ export function BookingPage() {
   }
 
   function updateDraft(patch: Partial<BookingDraft>) {
+    if (
+      "serviceId" in patch ||
+      "addonIds" in patch ||
+      "masterId" in patch ||
+      "date" in patch ||
+      "selectedStart" in patch
+    ) {
+      idempotencyKey.current = null;
+    }
     setDraft((current) => ({ ...current, ...patch }));
   }
 
@@ -247,6 +258,7 @@ export function BookingPage() {
   }
 
   function updateGuest<K extends keyof BookingGuest>(key: K, value: BookingGuest[K]) {
+    idempotencyKey.current = null;
     setGuest((current) => ({ ...current, [key]: value }));
   }
 
@@ -326,6 +338,16 @@ export function BookingPage() {
               </section>
             ) : (
               <form className="booking-form" onSubmit={submitBooking}>
+                <label className="honeypot-field" aria-hidden="true">
+                  Оставьте это поле пустым
+                  <input
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={guest.honeypot}
+                    onChange={(event) => updateGuest("honeypot", event.target.value)}
+                  />
+                </label>
                 {draft.step === 1 ? (
                   <section className="booking-step" aria-labelledby="step-one-title">
                     <div className="step-heading">
