@@ -529,6 +529,11 @@ async def update_schedule(
     row = await session.get(MasterSchedule, schedule_id)
     if row is None:
         raise HTTPException(status_code=404, detail={"code": "not_found", "message": "График не найден"})
+    if await session.get(Master, payload.master_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "master_not_found", "message": "Мастер не найден"},
+        )
     for key, value in payload.model_dump().items():
         setattr(row, key, value)
     _audit(session, admin, "update", "master_schedule", row.id)
@@ -623,6 +628,16 @@ async def update_time_block(
     row = await session.get(TimeBlock, block_id)
     if row is None:
         raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Блокировка не найдена"})
+    if payload.master_id is not None and await session.get(Master, payload.master_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "master_not_found", "message": "Мастер не найден"},
+        )
+    if payload.room_id is not None and await session.get(Room, payload.room_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "room_not_found", "message": "Помещение не найдено"},
+        )
     for key, value in payload.model_dump().items():
         setattr(row, key, value)
     _audit(session, admin, "update", "time_block", row.id)
