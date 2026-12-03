@@ -888,7 +888,11 @@ async def upload_promo_media(
         row.video_url = relative_path if Path(relative_path).suffix == ".mp4" else None
         row.webm_url = relative_path if Path(relative_path).suffix == ".webm" else None
     _audit(session, admin, f"upload:{kind}", "promo_video", slot_key)
-    await session.commit()
+    try:
+        await session.commit()
+    except Exception:
+        await remove_media(relative_path)
+        raise
     for old_path in old_paths:
         if old_path and old_path != relative_path:
             await remove_media(old_path)
