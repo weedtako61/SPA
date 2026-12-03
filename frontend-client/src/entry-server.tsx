@@ -1,23 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HelmetProvider } from "react-helmet-async";
+import type React from "react";
 import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
 import { HomePage } from "./pages/HomePage";
-
-interface HelmetPart {
-  toString(): string;
-}
-
-interface ServerHelmet {
-  title: HelmetPart;
-  meta: HelmetPart;
-  link: HelmetPart;
-  script: HelmetPart;
-}
-
-interface HelmetContext {
-  helmet?: ServerHelmet;
-}
 
 export function renderHome(): { html: string; head: string } {
   const queryClient = new QueryClient({
@@ -32,7 +18,8 @@ export function renderHome(): { html: string; head: string } {
       }
     }
   });
-  const helmetContext: HelmetContext = {};
+  type HelmetContext = NonNullable<React.ComponentProps<typeof HelmetProvider>["context"]>;
+  const helmetContext = {} as HelmetContext;
 
   const html = renderToString(
     <HelmetProvider context={helmetContext}>
