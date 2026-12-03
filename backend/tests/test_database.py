@@ -32,7 +32,7 @@ async def test_sqlite_pragmas_are_applied_on_each_connection(tmp_path: Path) -> 
 
 
 @pytest.mark.asyncio
-async def test_begin_immediate_serializes_concurrent_writers(tmp_path) -> None:
+async def test_begin_immediate_serializes_concurrent_writers(tmp_path: Path) -> None:
     database_url = f"sqlite+aiosqlite:///{tmp_path / 'writers.sqlite3'}"
     engine = create_database_engine(database_url)
     factory = async_sessionmaker(
