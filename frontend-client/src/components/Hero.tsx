@@ -11,6 +11,7 @@ export function Hero({ video, onBook }: HeroProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [saveData, setSaveData] = useState(false);
+  const [motionPreferenceReady, setMotionPreferenceReady] = useState(false);
   const [inView, setInView] = useState(true);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
@@ -23,7 +24,9 @@ export function Hero({ video, onBook }: HeroProps) {
     updateMotion();
     media.addEventListener("change", updateMotion);
 
+    setReducedMotion(media.matches);
     setSaveData(Boolean(navigator.connection?.saveData));
+    setMotionPreferenceReady(true);
     return () => media.removeEventListener("change", updateMotion);
   }, []);
 
@@ -66,7 +69,7 @@ export function Hero({ video, onBook }: HeroProps) {
             decoding="async"
           />
         ) : null}
-        {hasVideo && !reducedMotion && !saveData ? (
+        {hasVideo && motionPreferenceReady && !reducedMotion && !saveData ? (
           <video
             ref={videoRef}
             className="hero-video"
@@ -107,7 +110,7 @@ export function Hero({ video, onBook }: HeroProps) {
         </div>
       </div>
 
-      {hasVideo ? (
+      {hasVideo && motionPreferenceReady && !reducedMotion && !saveData ? (
         <div className="hero-controls" aria-label="Управление атмосферным видео">
           <button
             className="icon-button"
