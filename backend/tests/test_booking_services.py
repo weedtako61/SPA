@@ -15,7 +15,12 @@ from app.database import SessionFactory
 from app.models import Addon, Booking, Master, MasterSchedule, Room, Service, TimeBlock
 from app.models.base import utc_now
 from app.services.background import maintenance_once
-from app.services.bookings import BookingError, create_booking, transition_booking_status
+from app.services.bookings import (
+    BookingError,
+    create_booking,
+    get_public_booking,
+    transition_booking_status,
+)
 from app.services.slots import calculate_availability
 
 
@@ -80,6 +85,15 @@ async def test_booking_price_and_duration_are_recalculated_from_database(db_sess
     )
     assert replay["code"] == result["code"]
     assert replay["cancel_token"] == result["cancel_token"]
+
+    public_details = await get_public_booking(
+        db_session, result["code"], result["cancel_token"]
+    )
+    assert public_details["code"] == result["code"]
+    assert "guest_name" not in public_details
+    assert "guest_phone" not in public_details
+    assert "guest_email" not in public_details
+    assert "health_notes" not in public_details
 
 
 @pytest.mark.asyncio
