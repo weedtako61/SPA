@@ -27,7 +27,7 @@ class UTCDateTime(TypeDecorator[datetime]):
     Values are normalized to UTC on write and reattached to UTC on read.
     """
 
-    impl = DateTime
+    impl = DateTime(timezone=True)
     cache_ok = True
 
     def process_bind_param(self, value: datetime | None, dialect: Any) -> datetime | None:
