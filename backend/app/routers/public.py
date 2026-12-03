@@ -299,8 +299,12 @@ async def post_booking(
                 f"?token={result['cancel_token']}"
             ),
         )
-    except Exception:
-        logger.exception("booking_confirmation_notification_failed code=%s", result["code"])
+    except Exception as exc:
+        logger.error(
+            "booking_confirmation_notification_failed code=%s error_type=%s",
+            result["code"],
+            type(exc).__name__,
+        )
     return result
 
 
