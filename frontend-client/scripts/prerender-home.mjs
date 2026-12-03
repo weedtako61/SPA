@@ -35,8 +35,8 @@ try {
   }
 
   const cleanHtml = indexHtml
-    .replace(/<title>[\\s\\S]*?<\\/title>/i, "")
-    .replace(/<link rel="canonical" href="[^"]*"\\s*\\/?>/i, "");
+    .replace(/<title>[\s\S]*?<\/title>/i, "")
+    .replace(/<link rel="canonical" href="[^"]*"\s*\/>/i, "");
   const prerendered = cleanHtml
     .replace("</head>", `${rendered.head}\n  </head>`)
     .replace(
