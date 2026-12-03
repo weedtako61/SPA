@@ -54,7 +54,6 @@ app = FastAPI(
 )
 app.state.limiter = limiter
 install_error_handlers(app)
-app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -68,6 +67,7 @@ app.add_middleware(
         "X-Login-Email",
     ],
 )
+app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(public_router, prefix="/api/v1")
 app.include_router(admin_auth_router, prefix="/api/v1")
