@@ -1,0 +1,137 @@
+"""Integration tests for the content-management and media-library API."""
+
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
+import pytest
+from httpx import AsyncClient
+from argon2 import PasswordHasher
+
+from app.database import SessionFactory
+from app.models import AdminUser
+from app.services.uploads import media_root
+
+
+async def login_owner(client: AsyncClient) -> str:
+    password = "a-content-manager-test-password-903!"
+    async with SessionFactory() as session:
+        session.add(
+            AdminUser(
+                email="content-owner@example.com",
+                password_hash=PasswordHasher().hash(password),
+                role="owner",
+                is_active=True,
+            )
+        )
+        await session.commit()
+
+    csrf_response = await client.get("/api/v1/admin/auth/csrf")
+    assert csrf_response.status_code == 200
+    csrf = csrf_response.json()["csrf_token"]
+    response = await client.post(
+        "/api/v1/admin/auth/login",
+        json={"email": "content-owner@example.com", "password": password},
+        headers={"X-CSRF-Token": csrf, "X-Login-Email": "content-owner@example.com"},
+    )
+    assert response.status_code == 200
+    return csrf
+
+
+@pytest.mark.asyncio
+async def test_categories_are_manageable_and_publicly_listed(api_client: AsyncClient) -> None:
+    csrf = await login_owner(api_client)
+    payload = {
+        "slug": "rituals-test",
+        "title": "Тестовые ритуалы",
+        "description": "Проверка управления разделами из админки",
+        "sort_order": 95,
+        "is_active": True,
+    }
+    created = await api_client.post(
+        "/api/v1/admin/categories",
+        json=payload,
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201
+    category_id = created.json()["id"]
+
+    public_categories = await api_client.get("/api/v1/categories")
+    assert public_categories.status_code == 200
+    assert any(item["slug"] == "rituals-test" for item in public_categories.json())
+
+    updated = {**payload, "title": "Обновлённые ритуалы", "sort_order": 96}
+    response = await api_client.patch(
+        f"/api/v1/admin/categories/{category_id}",
+        json=updated,
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 200
+    assert response.json()["title"] == "Обновлённые ритуалы"
+
+    hidden = await api_client.delete(
+        f"/api/v1/admin/categories/{category_id}",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert hidden.status_code == 200
+    public_after_hide = await api_client.get("/api/v1/categories")
+    assert all(item["id"] != category_id for item in public_after_hide.json())
+
+
+@pytest.mark.asyncio
+async def test_media_upload_attaches_to_service_and_is_guarded_from_deletion(
+    api_client: AsyncClient,
+) -> None:
+    csrf = await login_owner(api_client)
+    png_payload = b"\x89PNG\r\n\x1a\n" + b"test-image-payload" * 10
+    upload = await api_client.post(
+        "/api/v1/admin/media/upload?kind=image&alt_text=Test%20ritual",
+        files={"file": ("ritual.png", io.BytesIO(png_payload), "image/png")},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert upload.status_code == 201
+    asset = upload.json()
+    assert asset["media_type"] == "image"
+    assert asset["url"].startswith("/media/")
+    storage_key = asset["url"].removeprefix("/media/")
+    assert Path(media_root(), storage_key).is_file()
+
+    service = await api_client.post(
+        "/api/v1/admin/services",
+        json={
+            "category_id": 1,
+            "slug": "media-library-test-service",
+            "title": "Тестовая услуга с фотографией",
+            "short_desc": "Медиа-контент привязан из библиотеки",
+            "description": "Проверяем загрузку файлов через административный интерфейс.",
+            "duration_min": 45,
+            "buffer_min": 10,
+            "price_minor": 125000,
+            "requires_master": False,
+            "min_lead_minutes": 30,
+            "is_featured": False,
+            "is_active": True,
+            "sort_order": 999,
+            "room_ids": [],
+            "addon_ids": [],
+            "media_ids": [asset["id"]],
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert service.status_code == 201
+    assert service.json()["media"][0]["id"] == asset["id"]
+
+    public_services = await api_client.get("/api/v1/services")
+    public_service = next(
+        item for item in public_services.json()["items"]
+        if item["slug"] == "media-library-test-service"
+    )
+    assert public_service["media"][0]["url"] == asset["url"]
+
+    rejected_delete = await api_client.delete(
+        f"/api/v1/admin/media/{asset['id']}",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert rejected_delete.status_code == 409
+    assert rejected_delete.json()["detail"]["code"] == "media_in_use"
