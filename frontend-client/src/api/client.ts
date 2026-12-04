@@ -6,6 +6,7 @@ import type {
   BookingPublic,
   MasterListResponse,
   PromoVideo,
+  ServiceCategory,
   ServiceListResponse,
   WaitlistPayload
 } from "./types";
@@ -61,6 +62,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  categories(): Promise<ServiceCategory[]> {
+    return request<ServiceCategory[]>("/categories");
+  },
+
   services(category?: string): Promise<ServiceListResponse> {
     const query = new URLSearchParams();
     if (category) query.set("category", category);
