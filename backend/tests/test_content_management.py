@@ -134,4 +134,4 @@ async def test_media_upload_attaches_to_service_and_is_guarded_from_deletion(
         headers={"X-CSRF-Token": csrf},
     )
     assert rejected_delete.status_code == 409
-    assert rejected_delete.json()["detail"]["code"] == "media_in_use"
+    assert rejected_delete.json()["code"] == "media_in_use"
