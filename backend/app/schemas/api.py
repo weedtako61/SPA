@@ -26,6 +26,28 @@ class PromoVideoRead(BaseModel):
     sort_order: int
 
 
+class MediaAssetRead(BaseModel):
+    id: int
+    url: str
+    media_type: Literal["image", "video"]
+    mime_type: str
+    size_bytes: int
+    alt_text: str
+    sort_order: int = 0
+
+
+class CategoryWrite(BaseModel):
+    slug: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9-]+$")
+    title: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    sort_order: int = Field(default=0, ge=0, le=10000)
+    is_active: bool = True
+
+
+class MediaAssetPatch(BaseModel):
+    alt_text: str = Field(default="", max_length=255)
+
+
 class AddonRead(BaseModel):
     id: int
     title: str
@@ -48,6 +70,7 @@ class ServiceRead(BaseModel):
     temperature_c: int | None
     humidity_pct: int | None
     addons: list[AddonRead]
+    media: list[MediaAssetRead] = Field(default_factory=list)
 
 
 class MasterRead(BaseModel):
@@ -214,9 +237,10 @@ class ServiceWrite(BaseModel):
     min_lead_minutes: int = Field(default=60, ge=0, le=43200)
     is_featured: bool = False
     is_active: bool = True
-    sort_order: int = 0
-    room_ids: list[int] = Field(default_factory=list)
-    addon_ids: list[int] = Field(default_factory=list)
+    sort_order: int = Field(default=0, ge=0, le=10000)
+    room_ids: list[int] = Field(default_factory=list, max_length=50)
+    addon_ids: list[int] = Field(default_factory=list, max_length=50)
+    media_ids: list[int] = Field(default_factory=list, max_length=30)
 
 
 class RoomWrite(BaseModel):
