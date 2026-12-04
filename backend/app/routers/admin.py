@@ -22,6 +22,7 @@ from app.models import (
     BookingAddon,
     Master,
     MasterSchedule,
+    MediaAsset,
     PromoVideo,
     Room,
     SalonSettings,
@@ -31,11 +32,14 @@ from app.models import (
     Waitlist,
     master_services,
     service_addons,
+    service_media,
     service_rooms,
 )
 from app.schemas.api import (
     AddonWrite,
     BookingStatusPatch,
+    CategoryWrite,
+    MediaAssetPatch,
     MasterWrite,
     PromoVideoPatch,
     RoomWrite,
@@ -48,7 +52,7 @@ from app.schemas.api import (
 from app.security.dependencies import csrf_if_mutating, require_role
 from app.security.pii import mask_email, mask_phone
 from app.services.bookings import BookingError, transition_booking_status
-from app.services.uploads import UploadError, remove_media, save_upload
+from app.services.uploads import UploadError, media_root, remove_media, save_upload
 from app.services.waitlist import notify_waitlist_for_open_slot
 
 logger = logging.getLogger("aquaspa.admin")
@@ -97,6 +101,32 @@ async def _replace_links(
         )
 
 
+async def _replace_service_media(
+    session: AsyncSession,
+    service_id: int,
+    media_ids: list[int],
+) -> None:
+    await session.execute(delete(service_media).where(service_media.c.service_id == service_id))
+    for position, media_id in enumerate(dict.fromkeys(media_ids)):
+        await session.execute(
+            insert(service_media).values(
+                service_id=service_id, media_id=media_id, sort_order=position
+            )
+        )
+
+
+def _media_dict(asset: MediaAsset, sort_order: int = 0) -> dict[str, object]:
+    return {
+        "id": asset.id,
+        "url": f"/media/{asset.storage_key}",
+        "media_type": asset.media_type,
+        "mime_type": asset.mime_type,
+        "size_bytes": asset.size_bytes,
+        "alt_text": asset.alt_text,
+        "sort_order": sort_order,
+    }
+
+
 async def _service_dict(session: AsyncSession, service: Service) -> dict[str, object]:
     room_ids = list(
         (
@@ -116,6 +146,14 @@ async def _service_dict(session: AsyncSession, service: Service) -> dict[str, ob
             )
         ).all()
     )
+    media_rows = (
+        await session.execute(
+            select(MediaAsset, service_media.c.sort_order)
+            .join(service_media, service_media.c.media_id == MediaAsset.id)
+            .where(service_media.c.service_id == service.id)
+            .order_by(service_media.c.sort_order, MediaAsset.id)
+        )
+    ).all()
     return {
         "id": service.id,
         "category_id": service.category_id,
@@ -133,6 +171,8 @@ async def _service_dict(session: AsyncSession, service: Service) -> dict[str, ob
         "sort_order": service.sort_order,
         "room_ids": room_ids,
         "addon_ids": addon_ids,
+        "media_ids": [asset.id for asset, _ in media_rows],
+        "media": [_media_dict(asset, order) for asset, order in media_rows],
     }
 
 
@@ -162,6 +202,280 @@ async def _validate_service_relations(
                 status_code=422,
                 detail={"code": "addon_not_found", "message": f"Дополнение {addon_id} не найдено"},
             )
+    for media_id in payload.media_ids:
+        if await session.get(MediaAsset, media_id) is None:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "media_not_found", "message": f"Медиафайл {media_id} не найден"},
+            )
+
+
+@router.get("/dashboard")
+async def admin_dashboard(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    """Compact operational overview for the admin landing page."""
+    salon = await session.get(SalonSettings, 1)
+    zone = ZoneInfo(salon.salon_timezone if salon else settings.salon_timezone)
+    now_local = datetime.now(zone)
+    today_start = datetime.combine(now_local.date(), time.min, zone).astimezone(UTC)
+    tomorrow_start = datetime.combine(
+        now_local.date() + timedelta(days=1), time.min, zone
+    ).astimezone(UTC)
+    now_utc = datetime.now(UTC)
+
+    async def count(statement: object) -> int:
+        return int(await session.scalar(statement) or 0)  # type: ignore[arg-type]
+
+    today_bookings = await count(
+        select(func.count(Booking.id)).where(
+            Booking.start_at >= today_start, Booking.start_at < tomorrow_start
+        )
+    )
+    pending_bookings = await count(
+        select(func.count(Booking.id)).where(Booking.status == "pending")
+    )
+    upcoming_bookings = await count(
+        select(func.count(Booking.id)).where(
+            Booking.status.in_(("pending", "confirmed")), Booking.start_at >= now_utc
+        )
+    )
+    active_services = await count(
+        select(func.count(Service.id)).where(Service.is_active.is_(True))
+    )
+    active_categories = await count(
+        select(func.count(ServiceCategory.id)).where(ServiceCategory.is_active.is_(True))
+    )
+    waiting_guests = await count(
+        select(func.count(Waitlist.id)).where(Waitlist.status == "waiting")
+    )
+    recent = await session.execute(
+        select(Booking, Service.title)
+        .join(Service, Service.id == Booking.service_id)
+        .order_by(Booking.created_at.desc())
+        .limit(6)
+    )
+    recent_bookings = [
+        {
+            "id": booking.id,
+            "code": booking.code,
+            "service_title": service_title,
+            "guest_name": booking.guest_name,
+            "guest_phone": mask_phone(booking.guest_phone),
+            "start_at": booking.start_at,
+            "status": booking.status,
+            "price_minor": booking.price_minor,
+        }
+        for booking, service_title in recent.all()
+    ]
+    return {
+        "today_bookings": today_bookings,
+        "pending_bookings": pending_bookings,
+        "upcoming_bookings": upcoming_bookings,
+        "active_services": active_services,
+        "active_categories": active_categories,
+        "waiting_guests": waiting_guests,
+        "recent_bookings": recent_bookings,
+        "salon_timezone": zone.key,
+    }
+
+
+@router.get("/categories")
+async def admin_categories(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> list[dict[str, object]]:
+    rows = list((await session.scalars(
+        select(ServiceCategory).order_by(ServiceCategory.sort_order, ServiceCategory.id)
+    )).all())
+    return [
+        {
+            "id": row.id, "slug": row.slug, "title": row.title,
+            "description": row.description, "sort_order": row.sort_order,
+            "is_active": row.is_active,
+            "services_count": int(await session.scalar(
+                select(func.count(Service.id)).where(Service.category_id == row.id)
+            ) or 0),
+        }
+        for row in rows
+    ]
+
+
+@router.post("/categories", status_code=status.HTTP_201_CREATED)
+async def create_category(
+    payload: CategoryWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    existing = await session.scalar(
+        select(ServiceCategory).where(ServiceCategory.slug == payload.slug)
+    )
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "category_slug_exists", "message": "Раздел с таким адресом уже существует"},
+        )
+    row = ServiceCategory(**payload.model_dump())
+    session.add(row)
+    await session.flush()
+    _audit(session, admin, "create", "service_category", row.id)
+    await session.commit()
+    return {"id": row.id, **payload.model_dump(), "services_count": 0}
+
+
+@router.patch("/categories/{category_id}")
+async def update_category(
+    category_id: int,
+    payload: CategoryWrite,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    row = await session.get(ServiceCategory, category_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Раздел не найден"})
+    duplicate = await session.scalar(
+        select(ServiceCategory).where(
+            ServiceCategory.slug == payload.slug, ServiceCategory.id != category_id
+        )
+    )
+    if duplicate:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "category_slug_exists", "message": "Раздел с таким адресом уже существует"},
+        )
+    for key, value in payload.model_dump().items():
+        setattr(row, key, value)
+    _audit(session, admin, "update", "service_category", row.id)
+    await session.commit()
+    return {"id": row.id, **payload.model_dump()}
+
+
+@router.delete("/categories/{category_id}")
+async def deactivate_category(
+    category_id: int,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, str]:
+    row = await session.get(ServiceCategory, category_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Раздел не найден"})
+    row.is_active = False
+    _audit(session, admin, "deactivate", "service_category", row.id)
+    await session.commit()
+    return {"status": "ok"}
+
+
+@router.get("/media")
+async def admin_media(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=60, ge=1, le=100),
+    media_type: Literal["image", "video"] | None = None,
+) -> dict[str, object]:
+    statement = select(MediaAsset)
+    count_statement = select(func.count(MediaAsset.id))
+    if media_type:
+        statement = statement.where(MediaAsset.media_type == media_type)
+        count_statement = count_statement.where(MediaAsset.media_type == media_type)
+    total = int(await session.scalar(count_statement) or 0)
+    rows = list((await session.scalars(
+        statement.order_by(MediaAsset.created_at.desc())
+        .offset((page - 1) * page_size).limit(page_size)
+    )).all())
+    items = []
+    for asset in rows:
+        usage_count = int(await session.scalar(
+            select(func.count(service_media.c.service_id)).where(
+                service_media.c.media_id == asset.id
+            )
+        ) or 0)
+        items.append({**_media_dict(asset), "original_name": asset.original_name,
+                      "created_at": asset.created_at, "usage_count": usage_count})
+    return _pagination(page, page_size, total, items)
+
+
+@router.post("/media/upload", status_code=status.HTTP_201_CREATED)
+async def upload_media_asset(
+    file: UploadFile = File(...),
+    kind: Literal["image", "video"] = Query(...),
+    alt_text: str = Query(default="", max_length=255),
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))] = None,  # type: ignore[assignment]
+    session: Annotated[AsyncSession, Depends(get_session)] = None,  # type: ignore[assignment]
+) -> dict[str, object]:
+    try:
+        storage_key = await save_upload(file, kind)
+    except UploadError as exc:
+        raise HTTPException(status_code=415, detail={"code": "upload_rejected", "message": str(exc)}) from exc
+    extension = Path(storage_key).suffix.lower()
+    mime_types = {
+        ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
+        ".mp4": "video/mp4", ".webm": "video/webm",
+    }
+    original_name = Path(file.filename or "upload").name.replace("\\", "_")[:255]
+    size_bytes = (media_root() / storage_key).stat().st_size
+    asset = MediaAsset(
+        storage_key=storage_key,
+        original_name=original_name,
+        media_type=kind,
+        mime_type=mime_types[extension],
+        size_bytes=size_bytes,
+        alt_text=alt_text.strip(),
+        uploaded_by=admin.id,
+    )
+    session.add(asset)
+    try:
+        await session.flush()
+        _audit(session, admin, "upload", "media_asset", asset.id)
+        await session.commit()
+        await session.refresh(asset)
+    except Exception:
+        await session.rollback()
+        await remove_media(storage_key)
+        raise
+    return {**_media_dict(asset), "original_name": asset.original_name,
+            "created_at": asset.created_at, "usage_count": 0}
+
+
+@router.patch("/media/{media_id}")
+async def patch_media_asset(
+    media_id: int,
+    payload: MediaAssetPatch,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    asset = await session.get(MediaAsset, media_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Медиафайл не найден"})
+    asset.alt_text = payload.alt_text
+    _audit(session, admin, "update", "media_asset", asset.id)
+    await session.commit()
+    return _media_dict(asset)
+
+
+@router.delete("/media/{media_id}")
+async def delete_media_asset(
+    media_id: int,
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, str]:
+    asset = await session.get(MediaAsset, media_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Медиафайл не найден"})
+    usage_count = int(await session.scalar(
+        select(func.count(service_media.c.service_id)).where(
+            service_media.c.media_id == asset.id
+        )
+    ) or 0)
+    if usage_count:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "media_in_use", "message": "Сначала удалите файл из карточек услуг"},
+        )
+    storage_key = asset.storage_key
+    _audit(session, admin, "delete", "media_asset", asset.id)
+    await session.delete(asset)
+    await session.commit()
+    await remove_media(storage_key)
+    return {"status": "ok"}
 
 
 @router.get("/services")
@@ -192,7 +506,7 @@ async def create_service(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, object]:
     await _validate_service_relations(session, payload)
-    values = payload.model_dump(exclude={"room_ids", "addon_ids"})
+    values = payload.model_dump(exclude={"room_ids", "addon_ids", "media_ids"})
     service = Service(**values)
     session.add(service)
     await session.flush()
@@ -204,6 +518,7 @@ async def create_service(
         session, service_addons, service_addons.c.service_id, service.id,
         service_addons.c.addon_id, payload.addon_ids,
     )
+    await _replace_service_media(session, service.id, payload.media_ids)
     _audit(session, admin, "create", "service", service.id)
     await session.commit()
     await session.refresh(service)
@@ -232,6 +547,7 @@ async def update_service(
         session, service_addons, service_addons.c.service_id, service.id,
         service_addons.c.addon_id, payload.addon_ids,
     )
+    await _replace_service_media(session, service.id, payload.media_ids)
     _audit(session, admin, "update", "service", service.id)
     await session.commit()
     await session.refresh(service)
