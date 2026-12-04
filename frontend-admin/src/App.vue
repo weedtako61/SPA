@@ -168,6 +168,7 @@
               </article>
             </div>
             <div v-if="!filteredServices.length" class="empty-state"><span>✧</span><strong>Услуги не найдены</strong><small>Измените фильтр или создайте новую услугу.</small></div>
+            <div v-if="total > pageSize" class="pagination"><span>Страница {{ page }} · Всего {{ total }}</span><div><button class="button button-secondary button-small" type="button" :disabled="page <= 1" @click="page--;load()">Назад</button><button class="button button-secondary button-small" type="button" :disabled="page * pageSize >= total" @click="page++;load()">Далее</button></div></div>
           </section>
 
           <!-- MEDIA LIBRARY -->
@@ -190,7 +191,8 @@
                 </div>
               </article>
             </div>
-            <div v-else class="empty-state media-empty-state"><span>▧</span><strong>Медиатека пока пуста</strong><small>Добавьте фотографии интерьера, обложки услуг или короткие видео.</small><label class="button button-secondary upload-trigger">Выбрать файлы<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" @change="uploadLibraryFiles($event)"></label></div>
+            <div v-if="total > pageSize" class="pagination"><span>Страница {{ page }} · Всего {{ total }}</span><div><button class="button button-secondary button-small" type="button" :disabled="page <= 1" @click="page--;load()">Назад</button><button class="button button-secondary button-small" type="button" :disabled="page * pageSize >= total" @click="page++;load()">Далее</button></div></div>
+            <div v-else-if="!media.length" class="empty-state media-empty-state"><span>▧</span><strong>Медиатека пока пуста</strong><small>Добавьте фотографии интерьера, обложки услуг или короткие видео.</small><label class="button button-secondary upload-trigger">Выбрать файлы<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" @change="uploadLibraryFiles($event)"></label></div>
           </section>
 
           <!-- BOOKINGS / WAITLIST / GENERIC -->
@@ -252,6 +254,7 @@
               <label class="field"><span>Горизонт записи, дней</span><input v-model.number="settings.booking_horizon_days" type="number" min="1" max="365" :disabled="identity.role !== 'owner'"></label>
               <label class="field"><span>Удержание слота, минут</span><input v-model.number="settings.pending_ttl_minutes" type="number" min="1" max="120" :disabled="identity.role !== 'owner'"></label>
               <label class="field"><span>Отмена до визита, часов</span><input v-model.number="settings.cancel_before_hours" type="number" min="0" max="720" :disabled="identity.role !== 'owner'"></label>
+              <label class="switch-field"><input v-model="settings.auto_confirm" type="checkbox" :disabled="identity.role !== 'owner'"><span>Автоматически подтверждать новые бронирования</span></label>
             </div>
             <div class="working-hours"><p class="eyebrow">РАСПИСАНИЕ РАБОТЫ</p><h3>Часы работы по дням</h3>
               <div v-for="day in weekDays" :key="day.id" class="hours-row"><strong>{{ day.label }}</strong><label class="switch-field"><input v-model="workingHours[day.id].closed" type="checkbox" :disabled="identity.role !== 'owner'"><span>Выходной</span></label><input v-model="workingHours[day.id].start" type="time" :disabled="identity.role !== 'owner' || workingHours[day.id].closed"><span class="hours-separator">—</span><input v-model="workingHours[day.id].end" type="time" :disabled="identity.role !== 'owner' || workingHours[day.id].closed"></div>
@@ -459,7 +462,7 @@ const configs: Record<string, Config> = {
   schedules: {
     path: "/admin/schedules", label: "Графики мастеров",
     columns: ["master_id", "weekday", "start_time", "end_time"],
-    template: { master_id: null, weekday: 1, start_time: "09:00", end_time: "18:00" },
+    template: { master_id: null, weekday: 0, start_time: "09:00", end_time: "18:00" },
     fields: [
       { key: "master_id", label: "Мастер", type: "select", source: "masters", required: true },
       { key: "weekday", label: "День недели", type: "select", required: true, options: weekDays.map((day,index)=>({value:index,label:day.label})) },
