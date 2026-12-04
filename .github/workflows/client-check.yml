@@ -11,6 +11,7 @@ on:
       - ".env.production.example"
       - "frontend-client/**"
       - "frontend-admin/**"
+      - "scripts/**"
       - "packages/design-tokens/**"
       - "package.json"
       - "package-lock.json"
@@ -48,6 +49,8 @@ jobs:
           else
             npm install --no-audit --no-fund
           fi
+      - name: Validate local development launcher
+        run: node --check scripts/dev-stack.mjs
       - name: Type-check and build public client
         env:
           VITE_PUBLIC_WEB_URL: https://aquaspa.example
