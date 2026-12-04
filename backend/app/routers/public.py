@@ -15,6 +15,7 @@ from app.models import (
     Addon,
     Booking,
     Master,
+    MediaAsset,
     PromoVideo,
     Room,
     SalonSettings,
@@ -22,6 +23,7 @@ from app.models import (
     ServiceCategory,
     master_services,
     service_addons,
+    service_media,
     service_rooms,
 )
 from app.schemas.api import (
@@ -96,6 +98,28 @@ async def list_promo_videos(
     ]
 
 
+@router.get("/categories")
+async def list_categories(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> list[dict[str, object]]:
+    """Return the active catalogue sections managed from the admin panel."""
+    rows = list((await session.scalars(
+        select(ServiceCategory)
+        .where(ServiceCategory.is_active.is_(True))
+        .order_by(ServiceCategory.sort_order, ServiceCategory.id)
+    )).all())
+    return [
+        {
+            "id": row.id,
+            "slug": row.slug,
+            "title": row.title,
+            "description": row.description,
+            "sort_order": row.sort_order,
+        }
+        for row in rows
+    ]
+
+
 @router.get("/services")
 async def list_services(
     session: Annotated[AsyncSession, Depends(get_session)],
@@ -146,6 +170,14 @@ async def list_services(
                 )
             ).all()
         )
+        media_rows = (
+            await session.execute(
+                select(MediaAsset, service_media.c.sort_order)
+                .join(service_media, service_media.c.media_id == MediaAsset.id)
+                .where(service_media.c.service_id == service.id)
+                .order_by(service_media.c.sort_order, MediaAsset.id)
+            )
+        ).all()
         items.append(
             {
                 "id": service.id,
@@ -169,6 +201,18 @@ async def list_services(
                         "extra_duration_min": addon.extra_duration_min,
                     }
                     for addon in addons
+                ],
+                "media": [
+                    {
+                        "id": asset.id,
+                        "url": _media_url(asset.storage_key),
+                        "media_type": asset.media_type,
+                        "mime_type": asset.mime_type,
+                        "size_bytes": asset.size_bytes,
+                        "alt_text": asset.alt_text,
+                        "sort_order": order,
+                    }
+                    for asset, order in media_rows
                 ],
             }
         )
