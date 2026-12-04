@@ -533,3 +533,26 @@ h1 em, h2 em { color: var(--aqua-gold); font-weight: 300; }
   opacity: 0 !important;
   pointer-events: none !important;
 }
+
+
+/* CMS-managed service media */
+.service-card { padding: 0; overflow: hidden; }
+.service-card-media { min-height: 190px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: 160px; gap: 2px; overflow: hidden; background: #202427; }
+.service-card-media.media-count-1 { grid-template-columns: 1fr; grid-auto-rows: 220px; }
+.service-card-media.media-count-2 { grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: 190px; }
+.service-card-media.media-count-3,.service-card-media.media-count-4 { grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: 130px; }
+.service-card-image,.service-card-video { display: block; width: 100%; height: 100%; min-width: 0; object-fit: cover; background: #171b1d; }
+.service-card-media.media-count-3 .service-card-image:first-child { grid-row: span 2; }
+.service-card-placeholder { min-height: 220px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 8px; padding: 24px; color: var(--aqua-ivory); background: radial-gradient(circle at 72% 28%,rgba(200,169,126,.22),transparent 42%),linear-gradient(140deg,#2b2924,#151a1c 68%); font-family: "Cormorant Garamond",Georgia,serif; font-size: 29px; line-height: 1.05; }
+.service-placeholder-index { color: var(--aqua-gold); font: 8px Inter,system-ui,sans-serif; letter-spacing: .18em; }
+.service-card-placeholder small { color: var(--aqua-muted); font: 9px Inter,system-ui,sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.service-card-content { display: flex; flex-direction: column; min-height: 305px; padding: 24px 27px 27px; }
+.service-card-content h3 { margin-top: 22px; }
+.service-long-description { max-width: 500px; margin: -4px 0 19px; color: #a8aaa7; font-size: 10px; line-height: 1.8; }
+.service-card-media video:focus-visible,.service-card-media img:focus-visible { outline: 2px solid var(--aqua-gold); outline-offset: -3px; }
+@media (max-width: 760px) {
+  .service-card-media.media-count-1 { grid-auto-rows: 190px; }
+  .service-card-media.media-count-2 { grid-auto-rows: 145px; }
+  .service-card-content { min-height: 0; padding: 20px; }
+  .service-card-content h3 { margin-top: 19px; }
+}
