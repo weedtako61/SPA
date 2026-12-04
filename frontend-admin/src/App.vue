@@ -559,7 +559,7 @@ async function api<T=any>(path: string, init: RequestInit = {}): Promise<T> {
     response = await fetch(BASE + path,{...init,method,headers,credentials:"include"});
   }
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.detail?.message || body?.detail || "Ошибка API " + response.status);
+  if (!response.ok) throw new Error(body?.message || body?.detail?.message || body?.detail || "Ошибка API " + response.status);
   return body as T;
 }
 async function signIn() {
