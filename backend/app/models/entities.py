@@ -49,6 +49,15 @@ master_services = Table(
     PrimaryKeyConstraint("master_id", "service_id"),
 )
 
+service_media = Table(
+    "service_media",
+    Base.metadata,
+    Column("service_id", ForeignKey("services.id", ondelete="CASCADE"), nullable=False),
+    Column("media_id", ForeignKey("media_assets.id", ondelete="CASCADE"), nullable=False),
+    Column("sort_order", Integer, nullable=False, default=0),
+    PrimaryKeyConstraint("service_id", "media_id"),
+)
+
 
 class AdminUser(Base):
     __tablename__ = "admin_users"
@@ -88,6 +97,29 @@ class ServiceCategory(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class MediaAsset(Base):
+    """An uploaded file stored on the application filesystem, with safe public metadata."""
+
+    __tablename__ = "media_assets"
+    __table_args__ = (
+        CheckConstraint("media_type IN ('image', 'video')", name="ck_media_assets_type"),
+        CheckConstraint("size_bytes > 0", name="ck_media_assets_size"),
+        Index("ix_media_assets_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    storage_key: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    original_name: Mapped[str] = mapped_column(String(255), default="")
+    media_type: Mapped[str] = mapped_column(String(16))
+    mime_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    alt_text: Mapped[str] = mapped_column(String(255), default="")
+    uploaded_by: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[Any] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
 
 
 class Room(Base):
