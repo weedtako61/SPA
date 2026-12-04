@@ -9,6 +9,7 @@ from app.models.entities import (
     BookingAddon,
     Master,
     MasterSchedule,
+    MediaAsset,
     PromoVideo,
     Room,
     SalonSettings,
@@ -18,6 +19,7 @@ from app.models.entities import (
     Waitlist,
     master_services,
     service_addons,
+    service_media,
     service_rooms,
 )
 from app.models.security import AdminLoginAttempt, AdminSession
@@ -33,6 +35,7 @@ __all__ = [
     "BookingAddon",
     "Master",
     "MasterSchedule",
+    "MediaAsset",
     "PromoVideo",
     "Room",
     "SalonSettings",
@@ -43,6 +46,7 @@ __all__ = [
     "Waitlist",
     "master_services",
     "service_addons",
+    "service_media",
     "service_rooms",
     "utc_now",
 ]
