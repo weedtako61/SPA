@@ -395,11 +395,11 @@ async def admin_media(
 
 @router.post("/media/upload", status_code=status.HTTP_201_CREATED)
 async def upload_media_asset(
+    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))],
+    session: Annotated[AsyncSession, Depends(get_session)],
     file: UploadFile = File(...),
     kind: Literal["image", "video"] = Query(...),
     alt_text: str = Query(default="", max_length=255),
-    admin: Annotated[AdminUser, Depends(require_role("owner", "manager"))] = None,  # type: ignore[assignment]
-    session: Annotated[AsyncSession, Depends(get_session)] = None,  # type: ignore[assignment]
 ) -> dict[str, object]:
     try:
         storage_key = await save_upload(file, kind)
