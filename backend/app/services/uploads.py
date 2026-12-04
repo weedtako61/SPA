@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from fastapi import UploadFile
 
-from app.config import settings
+from app.config import BACKEND_ROOT, settings
 
 logger = logging.getLogger("aquaspa.uploads")
 VIDEO_LIMIT = 50 * 1024 * 1024
@@ -27,7 +27,7 @@ def _detect_signature(header: bytes, kind: str) -> str:
             return ".mp4"
         if header.startswith(b"\x1a\x45\xdf\xa3"):
             return ".webm"
-    if kind == "poster":
+    if kind in {"poster", "image"}:
         if header.startswith(b"\xff\xd8\xff"):
             return ".jpg"
         if header.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -37,8 +37,9 @@ def _detect_signature(header: bytes, kind: str) -> str:
     raise UploadError("Формат или сигнатура файла не поддерживаются")
 
 
-def _media_root() -> Path:
-    root = Path(settings.media_root).resolve()
+def media_root() -> Path:
+    configured = Path(settings.media_root).expanduser()
+    root = (configured if configured.is_absolute() else BACKEND_ROOT / configured).resolve()
     root.mkdir(parents=True, exist_ok=True)
     return root
 
@@ -46,11 +47,11 @@ def _media_root() -> Path:
 async def save_upload(upload: UploadFile, kind: str) -> str:
     """Stream to a UUID filename with hard limits and signature-based extension."""
 
-    if kind not in {"video", "poster"}:
-        raise UploadError("Тип загрузки должен быть video или poster")
+    if kind not in {"video", "poster", "image"}:
+        raise UploadError("Тип загрузки должен быть image или video")
 
     limit = VIDEO_LIMIT if kind == "video" else IMAGE_LIMIT
-    root = _media_root()
+    root = media_root()
     temporary_path = root / f".{uuid4().hex}.upload"
     stored_path: Path | None = None
     total = 0
