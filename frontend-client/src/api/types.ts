@@ -7,6 +7,24 @@ export interface Addon {
   extra_duration_min: number;
 }
 
+export interface ServiceCategory {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  sort_order: number;
+}
+
+export interface ServiceMedia {
+  id: number;
+  url: string;
+  media_type: "image" | "video";
+  mime_type: string;
+  size_bytes: number;
+  alt_text: string;
+  sort_order: number;
+}
+
 export interface SpaService {
   id: number;
   category: string;
@@ -22,6 +40,7 @@ export interface SpaService {
   temperature_c: number | null;
   humidity_pct: number | null;
   addons: Addon[];
+  media: ServiceMedia[];
 }
 
 export interface ServiceListResponse {
