@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI
@@ -22,10 +21,10 @@ from app.security.errors import install_error_handlers
 from app.security.headers import SecurityHeadersMiddleware
 from app.security.rate_limit import limiter
 from app.services.background import maintenance_loop
+from app.services.uploads import media_root
 
 configure_logging()
-media_directory = Path(settings.media_root)
-media_directory.mkdir(parents=True, exist_ok=True)
+media_directory = media_root()
 
 
 @asynccontextmanager
