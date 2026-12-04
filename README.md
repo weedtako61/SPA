@@ -1,22 +1,29 @@
 # AQUASPA
 
-Монорепозиторий премиального SPA-комплекса: публичный сайт, онлайн-запись и административная панель. Интерфейс продукта — на русском языке.
+AQUASPA — премиальный SPA-комплекс с публичным сайтом, онлайн-записью и административной CMS. Интерфейс продукта на русском языке. Проект построен как реальное full-stack приложение для портфолио: каталог редактируется через админку, медиа загружаются на файловое хранилище проекта, а заявки проходят полный сценарий бронирования без подключения эквайринга.
 
-## Состав
+## Возможности
 
-- **Backend:** FastAPI, SQLAlchemy 2, SQLite/aiosqlite, Alembic, JWT cookies, CSRF, Argon2.
-- **Публичный frontend:** React 18, TypeScript, Vite, React Query.
-- **Административный frontend:** Vue 3, TypeScript, Vite.
-- **Общие дизайн-токены:** Tailwind preset.
-- **Production:** Docker Compose, Nginx, persistent volume для SQLite и media.
+- **Публичный сайт:** React 18, TypeScript, Vite, адаптивный luxury UI, SEO metadata, JSON-LD, sitemap/robots, карточки услуг с фотографиями и видео.
+- **Онлайн-запись:** выбор ритуала, даты и доступного слота, дополнительные опции, мастер, контакты гостя, подтверждение и ссылка отмены. Оплата не списывается — платёжный шлюз намеренно не подключён.
+- **Административная CMS:** обзор, бронирования, лист ожидания, разделы каталога, услуги, медиатека, промо-блоки, мастера, помещения, дополнения, расписания, блокировки, настройки салона и журнал аудита.
+- **Медиатека:** локальная загрузка JPG/PNG/WebP и MP4/WebM; сервер генерирует имена файлов, проверяет сигнатуры и размер, хранит содержимое в каталоге проекта и метаданные/связи в SQLite.
+- **Backend:** FastAPI, SQLAlchemy 2, SQLite/aiosqlite, Alembic, JWT cookie sessions, CSRF, Argon2, ограничения входа, audit log.
+- **Production baseline:** Docker Compose, Nginx, persistent volume, health checks, security headers, CI для backend, Windows/Python 3.13, frontend и Docker images.
 
-## Локальная разработка
+## Требования
 
-Требуются Python 3.12 или 3.13, Node.js 20.18+ и npm 10.8+.
+- Python **3.12 или 3.13**.
+- Node.js **20.18+**, npm **10.8+**.
+- Для Docker-развёртывания — Docker Engine/Desktop и Docker Compose v2.
 
-### Backend на Windows (PowerShell)
+## Быстрый запуск на Windows (PowerShell)
 
-Команды рассчитаны на запуск из корневой папки репозитория:
+Предполагается, что репозиторий клонирован в `F:\SPA`. Команды нужно выполнять в указанном порядке.
+
+### 1. Backend
+
+В первом окне PowerShell:
 
 ```powershell
 cd F:\SPA
@@ -25,31 +32,12 @@ py -3.13 -m venv .venv
 python --version
 python -m pip install --upgrade pip
 python -m pip install -r backend\requirements.lock
-Copy-Item .env.example .env
-# Для локального HTTP включите cookies без Secure-флага (только для разработки).
+
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
 (Get-Content .env) -replace 'COOKIE_SECURE=true', 'COOKIE_SECURE=false' | Set-Content .env
-python -m alembic upgrade head
-python -m app.cli seed
-python -m app.cli create-admin
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
 
-Если PowerShell блокирует активацию окружения, разрешите её только для текущего окна терминала и повторите команду активации:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
-
-Если репозиторий находится не в `F:\SPA`, сначала перейдите в свою фактическую папку проекта. Для Python 3.12 вместо `py -3.13` используйте `py -3.12`.
-
-### Backend на Linux/macOS
-
-```sh
-cp .env.example .env
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r backend/requirements.lock
 cd backend
 python -m alembic upgrade head
 python -m app.cli seed
@@ -57,37 +45,92 @@ python -m app.cli create-admin
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-API health: http://127.0.0.1:8000/health. В development документация FastAPI: http://127.0.0.1:8000/docs.
-
-### Frontend
-
-Из корня репозитория в отдельном терминале:
-
-```sh
-npm ci
-```
-
-Для Windows PowerShell скопируйте пример настроек:
+Для Python 3.12 замени `py -3.13` на `py -3.12`. При запрете запуска Activate.ps1 разреши выполнение только в этом окне PowerShell:
 
 ```powershell
-Copy-Item frontend-client/.env.example frontend-client/.env
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
 ```
 
-Для Linux/macOS:
+Не закрывай первое окно: в нём работает API. Медиа при локальной разработке хранятся в `backend\media`.
 
-```sh
-cp frontend-client/.env.example frontend-client/.env
-```
+### 2. Публичный сайт
 
-Запустите публичный сайт:
+Во втором окне PowerShell:
 
-```sh
+```powershell
+cd F:\SPA
+npm ci
+if (-not (Test-Path frontend-client/.env)) {
+    Copy-Item frontend-client/.env.example frontend-client/.env
+}
 npm run dev:client
 ```
 
-Публичный сайт: http://localhost:5173. Административная панель в отдельном терминале из корня проекта: `npm run dev:admin`, URL http://localhost:5174. Vite проксирует /api и /media на backend.
+Открой http://localhost:5173.
 
-Проверки frontend:
+### 3. Административная панель
+
+В третьем окне PowerShell:
+
+```powershell
+cd F:\SPA
+if (-not (Test-Path frontend-admin/.env)) {
+    Copy-Item frontend-admin/.env.example frontend-admin/.env
+}
+npm run dev:admin
+```
+
+Открой http://localhost:5174/admin/. Не закрывай это окно, пока работаешь с админкой. Для входа используй email и пароль, введённые в шаге `create-admin`.
+
+## Локальная разработка на Linux/macOS
+
+Из корня репозитория:
+
+```sh
+cp .env.example .env
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r backend/requirements.lock
+```
+
+Для локального HTTP поставь в `.env` `COOKIE_SECURE=false`, затем:
+
+```sh
+cd backend
+python -m alembic upgrade head
+python -m app.cli seed
+python -m app.cli create-admin
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+В отдельных терминалах из корня репозитория запусти `npm ci`, затем `npm run dev:client` и `npm run dev:admin`.
+
+## Адреса локального стенда
+
+| Часть | Адрес |
+|---|---|
+| Публичный сайт | http://localhost:5173 |
+| Админ-панель | http://localhost:5174/admin/ |
+| API health | http://127.0.0.1:8000/health |
+| API docs (development) | http://127.0.0.1:8000/docs |
+
+## Как работать с CMS и медиатекой
+
+1. Войди в административную панель.
+2. Открой **Разделы каталога** и создай категорию: название, уникальный slug, описание, сортировка и публикация.
+3. Открой **Медиатека** и загрузи JPG/PNG/WebP или MP4/WebM. В браузере доступен preview, alt-текст можно редактировать.
+4. Открой **Услуги** → **Новая услуга**. Заполни категорию, slug, название, описание, длительность, цену и параметры записи.
+5. В блоке **Фото и видео услуги** выбери загруженные материалы или добавь новые. Сохрани карточку.
+6. Открой публичный сайт: новый раздел и услуга появляются в каталоге, а медиа — в карточке услуги.
+
+Лимиты на текущем backend: изображение до 5 МБ, видео до 50 МБ. Поддерживаются JPEG, PNG, WebP, MP4 и WebM. SVG и произвольные файлы намеренно не принимаются.
+
+Относительный `MEDIA_ROOT=media` привязан к каталогу backend, поэтому файлы не теряются из-за текущей рабочей папки терминала. В Docker Compose используется volume `aquaspa_data` и путь `/data/media`.
+
+## Проверки и качество
+
+Из корня репозитория:
 
 ```sh
 npm run build:client
@@ -95,33 +138,37 @@ npm run build:admin
 npm run test:client
 ```
 
-Для генерации TypeScript API типов backend должен быть запущен с development OpenAPI: `npm run gen:api`.
+Backend:
+
+```sh
+cd backend
+python -m pytest
+python -m alembic upgrade head
+```
+
+В GitHub Actions выполняются frontend type-check/build/tests, backend tests на Python 3.12, Windows tests на Python 3.13 с миграциями, проверка Compose и сборка API/web Docker images.
+
+Для технического ревью, демонстрации и приёмки см. [docs/PORTFOLIO_QUALITY.md](docs/PORTFOLIO_QUALITY.md). Production deployment и backup/restore — [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Production через Docker Compose
 
-См. подробную инструкцию в [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-
-Краткий запуск:
-
 ```sh
 cp .env.production.example .env
-# Отредактируйте .env: секрет, HTTPS origin/URL, часовой пояс и данные салона.
+# Настрой SECRET_KEY, HTTPS origin/URL, часовой пояс и данные салона.
 docker compose --env-file .env up -d --build
 docker compose exec api python -m app.cli seed
 docker compose exec api python -m app.cli create-admin
 docker compose ps
 ```
 
-Compose публикует Nginx на порту 8080 по умолчанию. Обязательно поставьте стек за доверенным HTTPS reverse proxy/load balancer и не публикуйте HTTP-порт напрямую в интернет. Не удаляйте volume `aquaspa_data`: в нём база и пользовательские медиа. Для обновления используйте `docker compose --env-file .env up -d --build`, для остановки без удаления данных — `docker compose down`.
+Nginx публикуется на порту 8080 по умолчанию. Стек нужно размещать за доверенным HTTPS reverse proxy/load balancer; не открывай HTTP-порт напрямую в интернет. Используй Secure cookies, случайный SECRET_KEY длиной 32+ символов, корректный CORS allowlist и резервные копии как базы SQLite, так и media. Не выполняй `docker compose down -v`, если нужно сохранить persistent volume.
 
-## Конфигурация
+## Важные ограничения
 
-- Корневой `.env` — backend и Docker Compose.
-- `frontend-client/.env` — локальная настройка Vite React.
-- `frontend-admin/.env` — локальная настройка Vite Vue.
-- `.env.production.example` — шаблон окружения production (скопировать в неотслеживаемый `.env`).
-
-В production задайте случайный SECRET_KEY 32+ символов, HTTPS PUBLIC_ORIGIN и PUBLIC_WEB_URL, точную CORS allowlist, Secure cookies и корректную IANA timezone. Не храните секреты в git.
+- Эквайринг, проведение платежей, возвраты и фискализация не реализованы. Пользовательский сценарий заканчивается созданием бронирования без списания денег.
+- SQLite предназначен для одного API instance с умеренной конкуренцией записи. Не запускай несколько API реплик на общей SQLite базе.
+- Email/SMS-уведомления требуют настроенного SMTP/провайдера. Без конфигурации бронь всё равно сохраняется, но отправка уведомления не гарантируется.
+- Для реального публичного запуска отдельно настрой TLS, мониторинг, резервное копирование вне хоста, контроль свободного места и процедуру отката релиза.
 
 ## Структура
 
@@ -131,150 +178,17 @@ Compose публикует Nginx на порту 8080 по умолчанию. �
 │   ├── app/
 │   ├── alembic/
 │   ├── tests/
-│   ├── Dockerfile
-│   ├── docker-entrypoint.sh
+│   ├── media/
 │   └── requirements.lock
 ├── frontend-client/
 ├── frontend-admin/
 ├── packages/design-tokens/
 ├── docker/
-│   ├── frontend.Dockerfile
-│   └── nginx.conf
-├── docs/DEPLOYMENT.md
+├── docs/
+│   ├── DEPLOYMENT.md
+│   └── PORTFOLIO_QUALITY.md
 ├── .github/workflows/client-check.yml
 ├── docker-compose.yml
 ├── package.json
 └── .env.production.example
 ```
-
-## Важные ограничения
-
-SQLite рассчитан на один API instance с умеренной конкуренцией записи. Не масштабируйте несколько API контейнеров на общий SQLite volume. Для высокой нагрузки и нескольких реплик потребуется осознанная миграция на PostgreSQL и пересмотр SQLite-специфичных транзакций. Compose-конфигурация — односерверная отправная точка, а не HA-платформа.
-
-Список операционных мер, резервное копирование и восстановление описаны в [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Перед публичным запуском выполните checklist безопасности и протестируйте восстановление резервной копии.
-, 'COOKIE_SECURE=false' | Set-Content .env
-Set-Location backend
-python -m alembic upgrade head
-python -m app.cli seed
-python -m app.cli create-admin
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-Если PowerShell блокирует активацию окружения, разрешите её только для текущего окна терминала и повторите команду активации:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
-
-Если репозиторий находится не в `F:\SPA`, сначала перейдите в свою фактическую папку проекта. Для Python 3.12 вместо `py -3.13` используйте `py -3.12`.
-
-### Backend на Linux/macOS
-
-```sh
-cp .env.example .env
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r backend/requirements.lock
-cd backend
-python -m alembic upgrade head
-python -m app.cli seed
-python -m app.cli create-admin
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-API health: http://127.0.0.1:8000/health. В development документация FastAPI: http://127.0.0.1:8000/docs.
-
-### Frontend
-
-Из корня репозитория в отдельном терминале:
-
-```sh
-npm ci
-```
-
-Для Windows PowerShell скопируйте пример настроек:
-
-```powershell
-Copy-Item frontend-client/.env.example frontend-client/.env
-```
-
-Для Linux/macOS:
-
-```sh
-cp frontend-client/.env.example frontend-client/.env
-```
-
-Запустите публичный сайт:
-
-```sh
-npm run dev:client
-```
-
-Публичный сайт: http://localhost:5173. Административная панель в отдельном терминале из корня проекта: `npm run dev:admin`, URL http://localhost:5174. Vite проксирует /api и /media на backend.
-
-Проверки frontend:
-
-```sh
-npm run build:client
-npm run build:admin
-npm run test:client
-```
-
-Для генерации TypeScript API типов backend должен быть запущен с development OpenAPI: `npm run gen:api`.
-
-## Production через Docker Compose
-
-См. подробную инструкцию в [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-
-Краткий запуск:
-
-```sh
-cp .env.production.example .env
-# Отредактируйте .env: секрет, HTTPS origin/URL, часовой пояс и данные салона.
-docker compose --env-file .env up -d --build
-docker compose exec api python -m app.cli seed
-docker compose exec api python -m app.cli create-admin
-docker compose ps
-```
-
-Compose публикует Nginx на порту 8080 по умолчанию. Обязательно поставьте стек за доверенным HTTPS reverse proxy/load balancer и не публикуйте HTTP-порт напрямую в интернет. Не удаляйте volume `aquaspa_data`: в нём база и пользовательские медиа. Для обновления используйте `docker compose --env-file .env up -d --build`, для остановки без удаления данных — `docker compose down`.
-
-## Конфигурация
-
-- Корневой `.env` — backend и Docker Compose.
-- `frontend-client/.env` — локальная настройка Vite React.
-- `frontend-admin/.env` — локальная настройка Vite Vue.
-- `.env.production.example` — шаблон окружения production (скопировать в неотслеживаемый `.env`).
-
-В production задайте случайный SECRET_KEY 32+ символов, HTTPS PUBLIC_ORIGIN и PUBLIC_WEB_URL, точную CORS allowlist, Secure cookies и корректную IANA timezone. Не храните секреты в git.
-
-## Структура
-
-```text
-.
-├── backend/
-│   ├── app/
-│   ├── alembic/
-│   ├── tests/
-│   ├── Dockerfile
-│   ├── docker-entrypoint.sh
-│   └── requirements.lock
-├── frontend-client/
-├── frontend-admin/
-├── packages/design-tokens/
-├── docker/
-│   ├── frontend.Dockerfile
-│   └── nginx.conf
-├── docs/DEPLOYMENT.md
-├── .github/workflows/client-check.yml
-├── docker-compose.yml
-├── package.json
-└── .env.production.example
-```
-
-## Важные ограничения
-
-SQLite рассчитан на один API instance с умеренной конкуренцией записи. Не масштабируйте несколько API контейнеров на общий SQLite volume. Для высокой нагрузки и нескольких реплик потребуется осознанная миграция на PostgreSQL и пересмотр SQLite-специфичных транзакций. Compose-конфигурация — односерверная отправная точка, а не HA-платформа.
-
-Список операционных мер, резервное копирование и восстановление описаны в [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Перед публичным запуском выполните checklist безопасности и протестируйте восстановление резервной копии.
