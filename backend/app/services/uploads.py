@@ -101,7 +101,7 @@ async def remove_media(relative_path: str | None) -> None:
     if candidate.is_absolute() or len(candidate.parts) != 1 or candidate.name in {".", ".."}:
         logger.warning("refused_unsafe_media_path")
         return
-    root = _media_root()
+    root = media_root()
     target = (root / candidate.name).resolve()
     if target.parent != root:
         logger.warning("refused_unsafe_media_path")
