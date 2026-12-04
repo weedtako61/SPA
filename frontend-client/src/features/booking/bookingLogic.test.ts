@@ -29,7 +29,8 @@ const service: SpaService = {
   addons: [
     { id: 1, title: "Веник", price_minor: 80000, extra_duration_min: 10 },
     { id: 2, title: "Уход", price_minor: 120000, extra_duration_min: 15 }
-  ]
+  ],
+  media: []
 };
 
 describe("booking quote", () => {
