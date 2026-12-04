@@ -19,6 +19,11 @@ export function HomePage() {
     queryFn: () => api.services(),
     staleTime: 60_000
   });
+  const categoriesQuery = useQuery({
+    queryKey: ["service-categories"],
+    queryFn: () => api.categories(),
+    staleTime: 60_000
+  });
   const mastersQuery = useQuery({
     queryKey: ["masters"],
     queryFn: () => api.masters(),
@@ -31,6 +36,7 @@ export function HomePage() {
   });
 
   const services = servicesQuery.data?.items ?? [];
+  const categories = categoriesQuery.data ?? [];
   const masters = mastersQuery.data?.items ?? [];
   const videos = videosQuery.data ?? [];
   const currency = servicesQuery.data?.currency ?? siteConfig.currency;
@@ -102,6 +108,7 @@ export function HomePage() {
         ) : (
           <ServiceCatalog
             services={services}
+            categories={categories}
             currency={currency}
             onBook={(service) => openBooking(service.slug)}
           />
