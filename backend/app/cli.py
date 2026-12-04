@@ -11,7 +11,7 @@ from pydantic import EmailStr, TypeAdapter
 from sqlalchemy import select
 
 from app.database import immediate_session
-from app.models import AdminUser
+from app.models import AdminSession, AdminUser, utc_now
 from app.services.seed import seed_reference_data
 
 _password_hasher = PasswordHasher()
@@ -54,6 +54,15 @@ async def _reset_admin_password(email: str, password: str) -> None:
         if admin is None:
             raise ValueError("Администратор с таким email не найден")
         admin.password_hash = _password_hasher.hash(password)
+        # Revoke all existing sessions so a password reset takes effect immediately.
+        sessions = await session.scalars(
+            select(AdminSession).where(
+                AdminSession.admin_id == admin.id,
+                AdminSession.revoked_at.is_(None),
+            )
+        )
+        for admin_session in sessions:
+            admin_session.revoked_at = utc_now()
 
 
 def _parse_args() -> argparse.Namespace:
