@@ -650,7 +650,7 @@ async function saveEditor() {
   saving.value=true;editorError.value="";
   try {
     if(section.value==="services"){
-      const payload={...form.value,price_minor:Math.round(Number(form.value.price_amount||0)*100)};
+      const payload: Row = {...form.value,price_minor:Math.round(Number(form.value.price_amount||0)*100)};
       delete payload.price_amount;delete payload.media;
       const path="/admin/services"+(editingId.value?"/"+editingId.value:"");
       await api(path,{method:editingId.value?"PATCH":"POST",body:JSON.stringify(payload)});
