@@ -15,7 +15,7 @@ from app.config import settings
 from argon2 import PasswordHasher
 
 from app.database import SessionFactory
-from app.models import AdminUser, Waitlist
+from app.models import AdminUser, Master, Room, Waitlist
 from app.services.uploads import media_root
 
 
@@ -89,6 +89,11 @@ async def test_media_upload_attaches_to_service_and_is_guarded_from_deletion(
     api_client: AsyncClient,
 ) -> None:
     csrf = await login_owner(api_client)
+    async with SessionFactory() as session:
+        room_id = await session.scalar(
+            select(Room.id).where(Room.is_active.is_(True)).order_by(Room.id)
+        )
+    assert room_id is not None
     png_payload = b"\x89PNG\r\n\x1a\n" + b"test-image-payload" * 10
     upload = await api_client.post(
         "/api/v1/admin/media/upload?kind=image&alt_text=Test%20ritual",
@@ -118,7 +123,8 @@ async def test_media_upload_attaches_to_service_and_is_guarded_from_deletion(
             "is_featured": False,
             "is_active": True,
             "sort_order": 999,
-            "room_ids": [],
+            "room_ids": [room_id],
+            "master_ids": [],
             "addon_ids": [],
             "media_ids": [asset["id"]],
         },
@@ -166,6 +172,89 @@ async def test_media_upload_attaches_to_service_and_is_guarded_from_deletion(
     )
     assert rejected_delete.status_code == 409
     assert rejected_delete.json()["code"] == "media_in_use"
+
+
+@pytest.mark.asyncio
+async def test_new_service_requires_resources_and_returns_available_slots(
+    api_client: AsyncClient,
+) -> None:
+    csrf = await login_owner(api_client)
+    async with SessionFactory() as session:
+        room_id = await session.scalar(
+            select(Room.id).where(Room.is_active.is_(True)).order_by(Room.id)
+        )
+        master_ids = list(
+            (
+                await session.scalars(
+                    select(Master.id).where(Master.is_active.is_(True)).order_by(Master.id)
+                )
+            ).all()
+        )
+    assert room_id is not None and len(master_ids) >= 2
+
+    payload = {
+        "category_id": 1,
+        "slug": "new-bookable-service-test",
+        "title": "Новая услуга с расписанием",
+        "short_desc": "Проверка назначения ресурсов",
+        "description": "Созданная в админке услуга должна получать реальные свободные слоты.",
+        "duration_min": 45,
+        "buffer_min": 10,
+        "price_minor": 125000,
+        "requires_master": True,
+        "min_lead_minutes": 30,
+        "is_featured": False,
+        "is_active": True,
+        "sort_order": 999,
+        "room_ids": [],
+        "master_ids": [],
+        "addon_ids": [],
+        "media_ids": [],
+    }
+
+    missing_room = await api_client.post(
+        "/api/v1/admin/services",
+        json=payload,
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert missing_room.status_code == 422
+    assert missing_room.json()["detail"]["code"] == "service_room_required"
+
+    missing_master = await api_client.post(
+        "/api/v1/admin/services",
+        json={**payload, "room_ids": [room_id]},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert missing_master.status_code == 422
+    assert missing_master.json()["detail"]["code"] == "service_master_required"
+
+    created = await api_client.post(
+        "/api/v1/admin/services",
+        json={**payload, "room_ids": [room_id], "master_ids": [master_ids[0]]},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201
+    service = created.json()
+    assert service["room_ids"] == [room_id]
+    assert service["master_ids"] == [master_ids[0]]
+
+    updated = await api_client.patch(
+        f"/api/v1/admin/services/{service['id']}",
+        json={**payload, "room_ids": [room_id], "master_ids": [master_ids[1]]},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["master_ids"] == [master_ids[1]]
+
+    desired_date = (
+        datetime.now(ZoneInfo(settings.salon_timezone)).date() + timedelta(days=3)
+    ).isoformat()
+    availability = await api_client.get(
+        "/api/v1/availability",
+        params={"service_id": service["id"], "date": desired_date},
+    )
+    assert availability.status_code == 200
+    assert availability.json()["slots"]
 
 
 @pytest.mark.asyncio
