@@ -10,6 +10,7 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
       CURRENCY: ${CURRENCY:-RUB}
       SALON_TIMEZONE: ${SALON_TIMEZONE:-Europe/Moscow}
+      PHONE_DEFAULT_REGION: ${PHONE_DEFAULT_REGION:-RU}
       CORS_ORIGINS: '["${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in .env}"]'
       MEDIA_ROOT: /data/media
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:?Set PUBLIC_WEB_URL in .env}
