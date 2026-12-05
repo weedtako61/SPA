@@ -60,7 +60,7 @@ async def test_argon2_login_and_refresh_rotation() -> None:
 @pytest.mark.asyncio
 async def test_login_lockout_is_persisted_by_email_and_ip() -> None:
     await create_owner()
-    for attempt in range(4):
+    for _ in range(4):
         with pytest.raises(AuthenticationError) as error:
             await login_admin("owner@example.com", "wrong-password", "198.51.100.9")
         assert error.value.status_code == 401
