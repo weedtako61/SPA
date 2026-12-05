@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import io
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
+
+from app.config import settings
 from argon2 import PasswordHasher
 
 from app.database import SessionFactory
-from app.models import AdminUser
+from app.models import AdminUser, Waitlist
 from app.services.uploads import media_root
 
 
@@ -135,3 +140,45 @@ async def test_media_upload_attaches_to_service_and_is_guarded_from_deletion(
     )
     assert rejected_delete.status_code == 409
     assert rejected_delete.json()["code"] == "media_in_use"
+
+
+@pytest.mark.asyncio
+async def test_waitlist_requires_and_records_personal_data_consent(
+    api_client: AsyncClient,
+) -> None:
+    desired_date = (
+        datetime.now(ZoneInfo(settings.salon_timezone)).date() + timedelta(days=2)
+    ).isoformat()
+    payload = {
+        "service_id": 1,
+        "master_id": None,
+        "desired_date": desired_date,
+        "time_from": "10:00",
+        "time_to": "22:00",
+        "guest_name": "Тест согласия",
+        "guest_phone": "+79991234567",
+        "guest_email": None,
+        "honeypot": "",
+    }
+
+    missing_consent = await api_client.post("/api/v1/waitlist", json=payload)
+    assert missing_consent.status_code == 422
+
+    denied = await api_client.post(
+        "/api/v1/waitlist",
+        json={**payload, "personal_data_consent": False},
+    )
+    assert denied.status_code == 422
+
+    accepted = await api_client.post(
+        "/api/v1/waitlist",
+        json={**payload, "personal_data_consent": True},
+    )
+    assert accepted.status_code == 201
+
+    async with SessionFactory() as session:
+        entry = await session.scalar(select(Waitlist).where(Waitlist.id == accepted.json()["id"]))
+        assert entry is not None
+        assert entry.personal_data_consent is True
+        assert entry.consent_at is not None
+        assert entry.policy_version == settings.policy_version
