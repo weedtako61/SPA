@@ -14,7 +14,7 @@ Docker Engine with the Compose v2 plugin, a persistent disk for Docker volumes, 
 
 1. Copy `.env.production.example` to `.env`.
 2. Set `SECRET_KEY` to a cryptographically random value (at least 32 characters), and set `PUBLIC_ORIGIN` and `PUBLIC_WEB_URL` to the exact public HTTPS origin. Configure SMTP if transactional email is required.
-3. Set salon-specific values (currency, IANA timezone, policy version, phone/address/hours) before building the frontend.
+3. Set salon-specific values (currency, IANA timezone, `PHONE_DEFAULT_REGION` such as `VN`, policy version, phone/address/hours) before building the frontend. The phone region is used to validate local subscriber numbers entered without an international `+` prefix.
 4. Build and start:
 
    ```sh
