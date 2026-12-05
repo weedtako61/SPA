@@ -28,7 +28,7 @@ class AuthenticationError(ValueError):
 
 
 def _identity_hash(email: str, client_ip: str) -> str:
-    return hashlib.sha256(f"{email.lower()}|{client_ip}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{email.lower()}|{client_ip}".encode()).hexdigest()
 
 
 async def login_admin(
