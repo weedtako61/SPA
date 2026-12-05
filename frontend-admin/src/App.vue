@@ -317,7 +317,7 @@
                   <option v-if="field.type === 'select' && field.optional" :value="null">Не назначено</option>
                   <option v-for="option in fieldOptions(field)" :key="String(option.value)" :value="option.value">{{ option.label }}</option>
                 </select>
-                <input v-else v-model="form[field.key]" :type="field.type === 'money' || field.type === 'number' ? 'number' : field.type === 'datetime' ? 'datetime-local' : field.type" :min="field.min" :max="field.max" :step="field.step" :maxlength="field.maxlength" :required="field.required" :placeholder="field.placeholder">
+                <input v-else v-model="form[field.key]" :type="field.type === 'money' || field.type === 'number' ? 'number' : field.type === 'datetime' ? 'datetime-local' : field.type" :min="field.min" :max="field.max" :step="field.step ?? (field.type === 'money' ? priceInputStep : undefined)" :maxlength="field.maxlength" :required="field.required" :placeholder="field.placeholder">
                 <small v-if="field.help">{{ field.help }}</small>
               </label>
               <label v-else class="switch-field"><input v-model="form[field.key]" type="checkbox"><span>{{ field.label }}</span></label>
