@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     secret_key: str = "development-only-change-this-secret-key"
     currency: str = "RUB"
     salon_timezone: str = "Europe/Moscow"
+    phone_default_region: str = "RU"
     cors_origins: list[str] = [
         "http://localhost:5173",
         "http://localhost:5174",
@@ -69,6 +70,16 @@ class Settings(BaseSettings):
         if not value.startswith("sqlite+aiosqlite:///"):
             raise ValueError("This deployment is configured for SQLite via aiosqlite")
         return value
+
+    @field_validator("phone_default_region")
+    @classmethod
+    def validate_phone_default_region(cls, value: str) -> str:
+        import phonenumbers
+
+        normalized = value.strip().upper()
+        if normalized not in phonenumbers.SUPPORTED_REGIONS:
+            raise ValueError("PHONE_DEFAULT_REGION must be a supported ISO region code")
+        return normalized
 
     @field_validator("currency")
     @classmethod
