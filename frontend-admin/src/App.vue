@@ -279,7 +279,7 @@
               <label class="field field-span"><span>Полное описание</span><textarea v-model="form.description" rows="4" maxlength="10000" placeholder="Расскажите о ритуале, ощущениях и особенностях…"></textarea></label>
               <label class="field"><span>Длительность, минут *</span><input v-model.number="form.duration_min" type="number" min="1" max="600" required></label>
               <label class="field"><span>Технический интервал, минут</span><input v-model.number="form.buffer_min" type="number" min="0" max="180"></label>
-              <label class="field"><span>Цена, {{ settings.currency || "RUB" }}</span><input v-model.number="form.price_amount" type="number" min="0" step="0.01"></label>
+              <label class="field"><span>Цена, {{ settings.currency || "RUB" }}</span><input v-model.number="form.price_amount" type="number" min="0" :step="priceInputStep"></label>
               <label class="field"><span>Минимальное время до записи, минут</span><input v-model.number="form.min_lead_minutes" type="number" min="0" max="43200"></label>
               <label class="field"><span>Помещения</span><select v-model="form.room_ids" multiple size="4"><option v-for="room in options.rooms" :key="room.id" :value="room.id">{{ room.name }}</option></select><small>Ctrl / Cmd для выбора нескольких помещений</small></label>
               <label class="field"><span>Дополнения</span><select v-model="form.addon_ids" multiple size="4"><option v-for="addon in options.addons" :key="addon.id" :value="addon.id">{{ addon.title }}</option></select><small>Дополнительные опции в процессе записи</small></label>
@@ -381,6 +381,18 @@ const options = ref<{ rooms: Row[]; addons: Row[]; masters: Row[]; services: Row
 const dashboard = ref<Row>({});
 const videos = ref<Row[]>([]);
 const settings = ref<Row>({});
+const currencyDigits = computed(() => {
+  try {
+    return new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: settings.value.currency || "RUB"
+    }).resolvedOptions().maximumFractionDigits;
+  } catch {
+    return 2;
+  }
+});
+const priceInputStep = computed(() => 1 / (10 ** currencyDigits.value));
+const currencyScale = computed(() => 10 ** currencyDigits.value);
 const workingHours = ref<Record<string, { closed: boolean; start: string; end: string }>>({});
 const editorOpen = ref(false);
 const editorError = ref("");
@@ -535,7 +547,7 @@ const todayLabel = new Intl.DateTimeFormat("ru-RU", { dateStyle: "full" }).forma
 
 function initials(value: string) { return value.split("@")[0].split(/[._-]/).map((part) => part[0] || "").join("").slice(0,2).toUpperCase(); }
 function plural(value: number, forms: string[]) { const n=Math.abs(value)%100; const n1=n%10; if(n>10&&n<20)return forms[2]; if(n1>1&&n1<5)return forms[1]; if(n1===1)return forms[0]; return forms[2]; }
-function money(minor: unknown) { const value=Number(minor || 0)/100; return new Intl.NumberFormat("ru-RU",{style:"currency",currency:settings.value.currency || "RUB",maximumFractionDigits:0}).format(value); }
+function money(minor: unknown) { const value=Number(minor || 0)/currencyScale.value; return new Intl.NumberFormat("ru-RU",{style:"currency",currency:settings.value.currency || "RUB",maximumFractionDigits:0}).format(value); }
 function bytes(size: number) { if(size<1024)return size+" Б"; if(size<1024*1024)return (size/1024).toFixed(0)+" КБ"; return (size/1024/1024).toFixed(1)+" МБ"; }
 function dateTime(value: unknown) { if(!value)return "—"; const d=new Date(String(value)); return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"}).format(d); }
 function formatValue(value: unknown) { if(value===null||value===undefined||value==="")return "—"; if(typeof value==="boolean")return value?"Да":"Нет"; if(typeof value==="object")return JSON.stringify(value); return String(value); }
@@ -633,13 +645,13 @@ async function openCreate() {
 }
 async function editService(row: Row) {
   editingId.value=row.id;editorError.value="";
-  try { await fetchOptions(); form.value={...row,price_amount:Number(row.price_minor||0)/100,media_ids:(row.media_ids||row.media?.map((m:Row)=>m.id)||[]).map(Number)};editorOpen.value=true; }
+  try { await fetchOptions(); form.value={...row,price_amount:Number(row.price_minor||0)/currencyScale.value,media_ids:(row.media_ids||row.media?.map((m:Row)=>m.id)||[]).map(Number)};editorOpen.value=true; }
   catch(e){error.value=e instanceof Error?e.message:"Не удалось загрузить медиатеку";}
 }
 async function editCategory(row: Row) { editingId.value=row.id;form.value={slug:row.slug,title:row.title,description:row.description,sort_order:row.sort_order,is_active:row.is_active};editorError.value="";editorOpen.value=true; }
 async function openEdit(row: Row) {
   editingId.value=row.id;editorError.value="";
-  try { await fetchOptions(); const copy={...row}; if(section.value==="addons")copy.price_amount=Number(copy.price_minor||0)/100; if(section.value==="time-blocks"){copy.start_at=toLocalDateTime(copy.start_at);copy.end_at=toLocalDateTime(copy.end_at);} form.value=copy;editorOpen.value=true; }
+  try { await fetchOptions(); const copy={...row}; if(section.value==="addons")copy.price_amount=Number(copy.price_minor||0)/currencyScale.value; if(section.value==="time-blocks"){copy.start_at=toLocalDateTime(copy.start_at);copy.end_at=toLocalDateTime(copy.end_at);} form.value=copy;editorOpen.value=true; }
   catch(e){error.value=e instanceof Error?e.message:"Не удалось загрузить данные формы";}
 }
 function toLocalDateTime(value: string) { if(!value)return "";const d=new Date(value);const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,16); }
@@ -653,7 +665,7 @@ async function saveEditor() {
   saving.value=true;editorError.value="";
   try {
     if(section.value==="services"){
-      const payload: Row = {...form.value,price_minor:Math.round(Number(form.value.price_amount||0)*100)};
+      const payload: Row = {...form.value,price_minor:Math.round(Number(form.value.price_amount||0)*currencyScale.value)};
       delete payload.price_amount;delete payload.media;
       const path="/admin/services"+(editingId.value?"/"+editingId.value:"");
       await api(path,{method:editingId.value?"PATCH":"POST",body:JSON.stringify(payload)});
@@ -662,7 +674,7 @@ async function saveEditor() {
       await api(path,{method:editingId.value?"PATCH":"POST",body:JSON.stringify(form.value)});
     } else {
       const payload={...form.value};
-      if(section.value==="addons"){payload.price_minor=Math.round(Number(payload.price_amount||0)*100);delete payload.price_amount;}
+      if(section.value==="addons"){payload.price_minor=Math.round(Number(payload.price_amount||0)*currencyScale.value);delete payload.price_amount;}
       if(section.value==="time-blocks"){
         payload.master_id=payload.master_id?Number(payload.master_id):null;
         payload.room_id=payload.room_id?Number(payload.room_id):null;
