@@ -238,6 +238,7 @@ class ServiceWrite(BaseModel):
     is_active: bool = True
     sort_order: int = Field(default=0, ge=0, le=10000)
     room_ids: list[int] = Field(default_factory=list, max_length=50)
+    master_ids: list[int] = Field(default_factory=list, max_length=50)
     addon_ids: list[int] = Field(default_factory=list, max_length=50)
     media_ids: list[int] = Field(default_factory=list, max_length=30)
 
