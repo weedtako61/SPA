@@ -131,24 +131,24 @@
 
           <!-- CATEGORIES -->
           <section v-else-if="section === 'categories'" class="surface catalog-panel">
-            <div class="surface-heading"><div><p class="eyebrow">СТРУКТУРА КАТАЛОГА</p><h2>{{ categories.length }} раздела</h2></div><span class="muted-note">Разделы синхронизируются с публичным сайтом</span></div>
+            <div class="surface-heading"><div><p class="eyebrow">СТРУКТУРА КАТАЛОГА</p><h2>{{ filteredCategories.length }} разделов в списке</h2></div><div class="toolbar-filters"><select v-model="categoryStatusFilter" aria-label="Статус разделов"><option value="active">Опубликованные</option><option value="hidden">Скрытые</option><option value="all">Все разделы</option></select><span class="muted-note">Скрытые разделы можно вернуть</span></div></div>
             <div v-if="!categories.length" class="empty-state"><span>✧</span><strong>Разделов пока нет</strong><small>Создайте первый раздел каталога.</small></div>
             <div v-else class="category-list">
-              <article v-for="category in categories" :key="category.id" class="category-row">
+              <article v-for="category in filteredCategories" :key="category.id" class="category-row" :class="{ 'category-hidden': !category.is_active }>
                 <div class="category-mark">0{{ category.sort_order || category.id }}</div>
                 <div class="category-info"><strong>{{ category.title }}</strong><small>/{{ category.slug }} · {{ category.description || "Описание не задано" }}</small></div>
                 <div class="category-meta"><strong>{{ category.services_count || 0 }}</strong><small>услуг</small></div>
                 <span class="status-pill" :class="category.is_active ? 'status-confirmed' : 'status-cancelled'">{{ category.is_active ? "Опубликован" : "Скрыт" }}</span>
-                <div class="row-actions"><button class="text-button" type="button" @click="editCategory(category)">Изменить</button><button class="text-button danger-text" type="button" @click="deactivateCategory(category)">Скрыть</button></div>
+                <div class="row-actions"><button class="text-button" type="button" @click="editCategory(category)">Изменить</button><button class="text-button" :class="{ 'danger-text': category.is_active }" type="button" @click="setCategoryActive(category, !category.is_active)">{{ category.is_active ? "Скрыть" : "Опубликовать" }}</button></div>
               </article>
             </div>
           </section>
 
           <!-- SERVICES -->
           <section v-else-if="section === 'services'" class="surface">
-            <div class="surface-heading"><div><p class="eyebrow">ПУБЛИЧНЫЙ КАТАЛОГ</p><h2>{{ total }} услуг</h2></div><div class="toolbar-filters"><input v-model="search" class="search-input" placeholder="Поиск услуги…" aria-label="Поиск услуги"><select v-model="categoryFilter" aria-label="Фильтр по разделу"><option value="">Все разделы</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.title }}</option></select></div></div>
+            <div class="surface-heading"><div><p class="eyebrow">ПУБЛИЧНЫЙ КАТАЛОГ</p><h2>{{ filteredServices.length }} показано · {{ total }} в базе</h2></div><div class="toolbar-filters"><input v-model="search" class="search-input" placeholder="Поиск услуги…" aria-label="Поиск услуги"><select v-model="categoryFilter" aria-label="Фильтр по разделу"><option value="">Все разделы</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.title }}</option></select><select v-model="serviceStatusFilter" aria-label="Статус услуг"><option value="active">Опубликованные</option><option value="hidden">Скрытые</option><option value="all">Все услуги</option></select></div></div>
             <div class="service-admin-grid">
-              <article v-for="service in filteredServices" :key="service.id" class="service-admin-card">
+              <article v-for="service in filteredServices" :key="service.id" class="service-admin-card" :class="{ 'is-hidden': !service.is_active }>
                 <div class="service-admin-media">
                   <template v-if="service.media?.length">
                     <img v-if="service.media[0].media_type === 'image'" :src="service.media[0].url" :alt="service.media[0].alt_text || service.title">
@@ -159,11 +159,12 @@
                   <span class="status-pill" :class="service.is_active ? 'status-confirmed' : 'status-cancelled'">{{ service.is_active ? "Активна" : "Скрыта" }}</span>
                 </div>
                 <div class="service-admin-body">
-                  <div class="eyebrow">{{ categoryTitle(service.category_id) }} · {{ service.slug }}</div>
-                  <h3>{{ service.title }}</h3>
+                  <div class="eyebrow">ID {{ service.id }} · {{ categoryTitle(service.category_id) }} · {{ service.slug || "адрес не задан" }}</div>
+                  <h3>{{ service.title || ("Услуга без названия · #" + service.id) }}</h3>
                   <p>{{ service.short_desc || "Краткое описание не задано." }}</p>
+                  <div class="service-admin-resources"><small>Помещения: {{ roomNames(service.room_ids || []) }}</small><small v-if="service.requires_master">Мастера: {{ masterNames(service.master_ids || []) }}</small></div>
                   <div class="service-admin-meta"><span>◷ {{ service.duration_min }} мин</span><strong>{{ money(service.price_minor) }}</strong></div>
-                  <div class="row-actions"><button class="button button-secondary button-small" type="button" @click="editService(service)">Редактировать</button><button class="text-button danger-text" type="button" @click="deactivateService(service)">{{ service.is_active ? "Скрыть" : "Отключена" }}</button></div>
+                  <div class="row-actions"><button class="button button-secondary button-small" type="button" @click="editService(service)">Редактировать «{{ service.title || ("#" + service.id) }}»</button><button class="text-button" :class="{ 'danger-text': service.is_active }" type="button" @click="setServiceActive(service, !service.is_active)">{{ service.is_active ? "Скрыть" : "Опубликовать" }}</button></div>
                 </div>
               </article>
             </div>
@@ -268,7 +269,7 @@
     <!-- EDITOR MODAL -->
     <div v-if="editorOpen" class="modal-backdrop" @click.self="editorOpen = false">
       <section class="editor-modal" role="dialog" aria-modal="true" :aria-labelledby="'editor-heading'">
-        <div class="modal-heading"><div><p class="eyebrow">{{ editingId ? "РЕДАКТИРОВАНИЕ" : "НОВАЯ ЗАПИСЬ" }}</p><h2 id="editor-heading">{{ editorTitle }}</h2></div><button class="icon-button" type="button" aria-label="Закрыть" @click="editorOpen = false">×</button></div>
+        <div class="modal-heading"><div><p class="eyebrow">{{ editingId ? "РЕДАКТИРОВАНИЕ" : "НОВАЯ ЗАПИСЬ" }}</p><h2 id="editor-heading">{{ editorTitle }}</h2><p v-if="section === 'services' && editingId" class="editor-context">ID {{ editingId }} · {{ categoryTitle(form.category_id) }} · {{ form.slug || "без адреса" }}</p></div><button class="icon-button" type="button" aria-label="Закрыть" @click="editorOpen = false">×</button></div>
         <form @submit.prevent="saveEditor">
           <div v-if="section === 'services'" class="service-editor">
             <div class="form-grid">
@@ -281,7 +282,8 @@
               <label class="field"><span>Технический интервал, минут</span><input v-model.number="form.buffer_min" type="number" min="0" max="180"></label>
               <label class="field"><span>Цена, {{ settings.currency || "RUB" }}</span><input v-model.number="form.price_amount" type="number" min="0" :step="priceInputStep"></label>
               <label class="field"><span>Минимальное время до записи, минут</span><input v-model.number="form.min_lead_minutes" type="number" min="0" max="43200"></label>
-              <label class="field"><span>Помещения</span><select v-model="form.room_ids" multiple size="4"><option v-for="room in options.rooms" :key="room.id" :value="room.id">{{ room.name }}</option></select><small>Ctrl / Cmd для выбора нескольких помещений</small></label>
+              <label class="field"><span>Помещения *</span><select v-model="form.room_ids" multiple size="4" :required="form.is_active"><option v-for="room in options.rooms.filter(r => r.is_active)" :key="room.id" :value="room.id">{{ room.name }}</option></select><small>Обязательно для публикации: без активного помещения система не сможет построить календарь свободных слотов.</small></label>
+              <label v-if="form.requires_master" class="field"><span>Мастера *</span><select v-model="form.master_ids" multiple size="4" :required="form.is_active"><option v-for="master in options.masters.filter(m => m.is_active)" :key="master.id" :value="master.id">{{ master.full_name }} — {{ master.specialty }}</option></select><small>Назначьте хотя бы одного активного мастера и проверьте его смены в разделе «Графики мастеров».</small></label>
               <label class="field"><span>Дополнения</span><select v-model="form.addon_ids" multiple size="4"><option v-for="addon in options.addons" :key="addon.id" :value="addon.id">{{ addon.title }}</option></select><small>Дополнительные опции в процессе записи</small></label>
             </div>
             <div class="switch-row"><label class="switch-field"><input v-model="form.requires_master" type="checkbox"><span>Нужен мастер</span></label><label class="switch-field"><input v-model="form.is_featured" type="checkbox"><span>Рекомендуемая услуга</span></label><label class="switch-field"><input v-model="form.is_active" type="checkbox"><span>Опубликована</span></label></div>
@@ -372,6 +374,8 @@ const page = ref(1);
 const pageSize = 50;
 const search = ref("");
 const categoryFilter = ref("");
+const serviceStatusFilter = ref("active");
+const categoryStatusFilter = ref("active");
 const mediaFilter = ref("");
 const categories = ref<Row[]>([]);
 const media = ref<Media[]>([]);
@@ -501,9 +505,13 @@ const filteredServices = computed(() => {
   return rows.value.filter((row) => {
     const matchesText = !query || [row.title, row.slug, row.short_desc].some((value) => String(value || "").toLowerCase().includes(query));
     const matchesCategory = !categoryFilter.value || Number(row.category_id) === Number(categoryFilter.value);
-    return matchesText && matchesCategory;
+    const matchesStatus = serviceStatusFilter.value === "all" || (serviceStatusFilter.value === "active" ? row.is_active : !row.is_active);
+    return matchesText && matchesCategory && matchesStatus;
   });
 });
+const filteredCategories = computed(() => categories.value.filter((category) =>
+  categoryStatusFilter.value === "all" || (categoryStatusFilter.value === "active" ? category.is_active : !category.is_active)
+));
 const title = computed(() => {
   const all = [...navMain, ...navContent, ...navOperations];
   return all.find((item) => item.id === section.value)?.label || "AQUASPA";
@@ -539,7 +547,7 @@ const columns = computed(() =>
   config.value?.columns || []
 );
 const editorTitle = computed(() => {
-  if (section.value === "services") return editingId.value ? "Редактировать услугу" : "Новая услуга";
+  if (section.value === "services") return editingId.value ? "Услуга: " + (form.value.title?.trim() || ("без названия · #" + editingId.value)) : "Новая услуга";
   if (section.value === "categories") return editingId.value ? "Редактировать раздел" : "Новый раздел каталога";
   return (config.value?.label || "Запись") + (editingId.value ? " · редактирование" : " · создание");
 });
@@ -651,21 +659,36 @@ async function load() {
     }
     const result=await api(path+"?"+query);
     rows.value=result.items||[];total.value=result.total||0;
-    if(section.value==="services"){categories.value=await api("/admin/categories");}
+    if(section.value==="services"){
+      const [categoryRows,roomRows,masterRows]=await Promise.all([
+        api("/admin/categories"),api("/admin/rooms?page_size=100"),api("/admin/masters?page_size=100")
+      ]);
+      categories.value=categoryRows;
+      options.value={...options.value,rooms:roomRows.items||[],masters:masterRows.items||[]};
+    }
   } catch(e) { error.value=e instanceof Error?e.message:"Не удалось загрузить данные"; }
   finally { loading.value=false; }
+}
+function defaultRoomIds(categoryId: number): number[] {
+  const category = categories.value.find((item) => item.id === categoryId);
+  const zoneByCategory: Record<string, string> = { banya: "banya", hammam: "hammam", sauna: "sauna", spa: "spa_room" };
+  const zone = category ? zoneByCategory[category.slug] : undefined;
+  return options.value.rooms.filter((room) => room.is_active && zone && room.zone_type === zone).map((room) => room.id);
 }
 async function openCreate() {
   editingId.value=null;editorError.value="";
   try { await fetchOptions(); } catch(e) { error.value=e instanceof Error?e.message:"Не удалось загрузить справочники";return; }
-  if(section.value==="services") form.value={category_id:categories.value.find(c=>c.is_active)?.id||0,slug:"",title:"",short_desc:"",description:"",duration_min:60,buffer_min:15,price_amount:0,requires_master:false,min_lead_minutes:60,is_featured:false,is_active:true,sort_order:0,room_ids:[],addon_ids:[],media_ids:[]};
+  if(section.value==="services") {
+    const categoryId = categories.value.find(c=>c.is_active)?.id || 0;
+    form.value={category_id:categoryId,slug:"",title:"",short_desc:"",description:"",duration_min:60,buffer_min:15,price_amount:0,requires_master:false,min_lead_minutes:60,is_featured:false,is_active:true,sort_order:0,room_ids:defaultRoomIds(categoryId),master_ids:[],addon_ids:[],media_ids:[]};
+  }
   else if(section.value==="categories") form.value={slug:"",title:"",description:"",sort_order:0,is_active:true};
   else form.value=JSON.parse(JSON.stringify(config.value?.template||{}));
   editorOpen.value=true;
 }
 async function editService(row: Row) {
   editingId.value=row.id;editorError.value="";
-  try { await fetchOptions(); form.value={...row,price_amount:Number(row.price_minor||0)/currencyScale.value,media_ids:(row.media_ids||row.media?.map((m:Row)=>m.id)||[]).map(Number)};editorOpen.value=true; }
+  try { await fetchOptions(); form.value={...row,price_amount:Number(row.price_minor||0)/currencyScale.value,room_ids:(row.room_ids||[]).map(Number),master_ids:(row.master_ids||[]).map(Number),media_ids:(row.media_ids||row.media?.map((m:Row)=>m.id)||[]).map(Number)};editorOpen.value=true; }
   catch(e){error.value=e instanceof Error?e.message:"Не удалось загрузить медиатеку";}
 }
 async function editCategory(row: Row) { editingId.value=row.id;form.value={slug:row.slug,title:row.title,description:row.description,sort_order:row.sort_order,is_active:row.is_active};editorError.value="";editorOpen.value=true; }
@@ -675,7 +698,9 @@ async function openEdit(row: Row) {
   catch(e){error.value=e instanceof Error?e.message:"Не удалось загрузить данные формы";}
 }
 function toLocalDateTime(value: string) { if(!value)return "";const d=new Date(value);const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,16); }
-function categoryTitle(id: number) { return categories.value.find(c=>c.id===id)?.title || "Раздел"; }
+function categoryTitle(id: number) { return categories.value.find(c=>c.id===id)?.title || "Раздел не выбран"; }
+function roomNames(ids: number[]) { const names=ids.map((id)=>options.value.rooms.find((room)=>room.id===id)?.name).filter(Boolean);return names.length?names.join(", "):"не назначены"; }
+function masterNames(ids: number[]) { const names=ids.map((id)=>options.value.masters.find((master)=>master.id===id)?.full_name).filter(Boolean);return names.length?names.join(", "):"не назначены"; }
 function fieldOptions(field: Field) {
   if(field.options)return field.options;
   const source=field.source==="rooms"?options.value.rooms:field.source==="addons"?options.value.addons:field.source==="masters"?options.value.masters:options.value.services;
@@ -735,13 +760,20 @@ async function deleteMedia(asset: Media) {
   if(!confirm("Удалить файл из медиатеки и с диска проекта?"))return;
   try{await api("/admin/media/"+asset.id,{method:"DELETE"});await load();notice.value="Файл удалён."; }catch(e){error.value=e instanceof Error?e.message:"Файл не удалён";}
 }
-async function deactivateCategory(category: Row) {
-  if(!confirm("Скрыть раздел на публичном сайте? Услуги останутся в базе, но раздел перестанет отображаться."))return;
-  try{await api("/admin/categories/"+category.id,{method:"DELETE"});await load();notice.value="Раздел скрыт."; }catch(e){error.value=String(e);}
+async function setCategoryActive(category: Row, isActive: boolean) {
+  const action = isActive ? "опубликовать" : "скрыть";
+  if(!confirm(`${isActive ? "Опубликовать" : "Скрыть"} раздел «${category.title}» на публичном сайте?`))return;
+  try{
+    await api("/admin/categories/"+category.id,{method:"PATCH",body:JSON.stringify({slug:category.slug,title:category.title,description:category.description||"",sort_order:category.sort_order||0,is_active:isActive})});
+    await load();notice.value=isActive?"Раздел опубликован.":"Раздел скрыт и перемещён в фильтр «Скрытые».";
+  }catch(e){error.value=e instanceof Error?e.message:"Не удалось изменить раздел";}
 }
-async function deactivateService(service: Row) {
-  if(!confirm("Скрыть услугу на публичном сайте?"))return;
-  try{await api("/admin/services/"+service.id,{method:"DELETE"});await load();notice.value="Услуга скрыта."; }catch(e){error.value=String(e);}
+async function setServiceActive(service: Row, isActive: boolean) {
+  if(!confirm(`${isActive ? "Опубликовать" : "Скрыть"} услугу «${service.title || ("#" + service.id)}» на публичном сайте?`))return;
+  try{
+    await api("/admin/services/"+service.id,{method:"PATCH",body:JSON.stringify({...service,is_active:isActive})});
+    await load();notice.value=isActive?"Услуга опубликована.":"Услуга скрыта и перемещена в фильтр «Скрытые».";
+  }catch(e){error.value=e instanceof Error?e.message:"Не удалось изменить услугу";}
 }
 async function deactivateRow(row: Row) {
   if(!config.value||!confirm("Отключить эту запись?"))return;
