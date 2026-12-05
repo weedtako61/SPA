@@ -1127,7 +1127,9 @@ async def admin_waitlist(
          "time_to": row.time_to, "guest_name": row.guest_name,
          "guest_phone": mask_phone(row.guest_phone),
          "guest_email": mask_email(row.guest_email) if row.guest_email else None,
-         "status": row.status, "created_at": row.created_at}
+         "status": row.status, "personal_data_consent": row.personal_data_consent,
+         "consent_at": row.consent_at, "policy_version": row.policy_version,
+         "created_at": row.created_at}
         for row in rows
     ]
     return _pagination(page, page_size, total, items)
