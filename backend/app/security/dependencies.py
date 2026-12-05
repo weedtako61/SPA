@@ -8,6 +8,7 @@ import secrets
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +17,61 @@ from app.config import settings
 from app.database import get_session
 from app.models import AdminSession, AdminUser
 from app.security.tokens import TokenError, decode_token, digest_jti
+
+
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def _origin_tuple(value: str) -> tuple[str, str, int] | None:
+    """Parse a strict browser origin into scheme, hostname and effective port."""
+    try:
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+        ):
+            return None
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        return parsed.scheme.lower(), parsed.hostname.lower(), port
+    except ValueError:
+        return None
+
+
+def is_allowed_origin(origin: str) -> bool:
+    """Check exact configured origins, with loopback aliases in non-production only.
+
+    Browsers treat localhost, 127.0.0.1 and ::1 as distinct origins even though
+    they refer to the same local machine. Accept those aliases only for the same
+    scheme and port in local/test environments; production remains exact-match.
+    """
+    candidate = _origin_tuple(origin)
+    if candidate is None:
+        return False
+
+    configured = {
+        parsed
+        for value in settings.allowed_origins
+        if (parsed := _origin_tuple(value)) is not None
+    }
+    if candidate in configured:
+        return True
+    if settings.is_production:
+        return False
+
+    scheme, host, port = candidate
+    if host not in _LOOPBACK_HOSTS:
+        return False
+    return any(
+        allowed_scheme == scheme
+        and allowed_port == port
+        and allowed_host in _LOOPBACK_HOSTS
+        for allowed_scheme, allowed_host, allowed_port in configured
+    )
 
 
 async def csrf_protect(request: Request) -> None:
@@ -27,7 +83,7 @@ async def csrf_protect(request: Request) -> None:
             detail={"code": "csrf_failed", "message": "CSRF-проверка не пройдена"},
         )
     origin = request.headers.get("origin")
-    if origin and origin.rstrip("/") not in settings.allowed_origins:
+    if origin and not is_allowed_origin(origin):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "origin_forbidden", "message": "Источник запроса не разрешён"},
