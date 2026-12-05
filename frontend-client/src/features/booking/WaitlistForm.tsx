@@ -13,6 +13,7 @@ export function WaitlistForm({ serviceId, masterId, date }: WaitlistFormProps) {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [honeypot, setHoneypot] = useState("");
+  const [personalDataConsent, setPersonalDataConsent] = useState(false);
   const mutation = useMutation({
     mutationFn: () =>
       api.createWaitlist({
@@ -24,6 +25,7 @@ export function WaitlistForm({ serviceId, masterId, date }: WaitlistFormProps) {
         guest_name: name.trim(),
         guest_phone: phone.trim(),
         guest_email: email.trim() || null,
+        personal_data_consent: personalDataConsent,
         honeypot
       })
   });
@@ -67,6 +69,19 @@ export function WaitlistForm({ serviceId, masterId, date }: WaitlistFormProps) {
           {mutation.error instanceof ApiError ? mutation.error.message : "Не удалось отправить запрос. Попробуйте ещё раз."}
         </p>
       ) : null}
+      <label className="consent-field">
+        <input
+          type="checkbox"
+          required
+          checked={personalDataConsent}
+          onChange={(event) => setPersonalDataConsent(event.target.checked)}
+        />
+        <span>
+          Согласен на обработку персональных данных для связи по листу ожидания.
+          {" "}
+          <a href="/privacy" target="_blank" rel="noreferrer">Политика конфиденциальности</a>
+        </span>
+      </label>
       <label className="honeypot-field" aria-hidden="true">
         Оставьте это поле пустым
         <input
