@@ -45,7 +45,10 @@ async function verifyRoutes() {
   const entry = await fetchOk(scriptUrl);
   const entryCode = await entry.text();
   if (!entryCode.includes("createApp")) {
-    throw new Error("Admin entry module was not served by the Vue Vite process");
+    throw new Error(
+      `Admin entry module did not contain the Vue mount call. URL=${scriptUrl.pathname}; ` +
+      `Content-Type=${entry.headers.get("content-type")}; body=${entryCode.slice(0, 240).replace(/\\s+/g, " ")}`
+    );
   }
 
   console.log("Local dev smoke test passed: / and /admin/ both work on port 5173.");
