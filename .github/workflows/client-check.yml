@@ -19,6 +19,7 @@ on:
       - "packages/design-tokens/**"
       - "package.json"
       - "package-lock.json"
+      - ".nvmrc"
       - ".github/workflows/client-check.yml"
   pull_request:
     paths:
@@ -29,9 +30,11 @@ on:
       - ".env.production.example"
       - "frontend-client/**"
       - "frontend-admin/**"
+      - "scripts/**"
       - "packages/design-tokens/**"
       - "package.json"
       - "package-lock.json"
+      - ".nvmrc"
       - ".github/workflows/client-check.yml"
 
 permissions:
