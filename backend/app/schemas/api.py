@@ -8,6 +8,20 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
+from app.config import settings
+
+
+def _normalize_phone(value: str) -> str:
+    import phonenumbers
+
+    try:
+        parsed = phonenumbers.parse(value, settings.phone_default_region)
+    except phonenumbers.NumberParseException as exc:
+        raise ValueError("Укажите корректный номер телефона") from exc
+    if not phonenumbers.is_valid_number(parsed):
+        raise ValueError("Укажите корректный номер телефона")
+    return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
+
 
 class ApiError(BaseModel):
     code: str
@@ -121,15 +135,7 @@ class BookingCreate(BaseModel):
     @field_validator("guest_phone")
     @classmethod
     def normalize_phone(cls, value: str) -> str:
-        import phonenumbers
-
-        try:
-            parsed = phonenumbers.parse(value, "RU")
-        except phonenumbers.NumberParseException as exc:
-            raise ValueError("Укажите корректный номер телефона") from exc
-        if not phonenumbers.is_valid_number(parsed):
-            raise ValueError("Укажите корректный номер телефона")
-        return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
+        return _normalize_phone(value)
 
     @field_validator("addon_ids")
     @classmethod
@@ -196,15 +202,7 @@ class WaitlistCreate(BaseModel):
     @field_validator("guest_phone")
     @classmethod
     def normalize_phone(cls, value: str) -> str:
-        import phonenumbers
-
-        try:
-            parsed = phonenumbers.parse(value, "RU")
-        except phonenumbers.NumberParseException as exc:
-            raise ValueError("Укажите корректный номер телефона") from exc
-        if not phonenumbers.is_valid_number(parsed):
-            raise ValueError("Укажите корректный номер телефона")
-        return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
+        return _normalize_phone(value)
 
     @model_validator(mode="after")
     def validate_time_window(self) -> WaitlistCreate:
