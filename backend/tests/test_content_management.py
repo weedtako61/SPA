@@ -256,6 +256,25 @@ async def test_new_service_requires_resources_and_returns_available_slots(
     assert availability.status_code == 200
     assert availability.json()["slots"]
 
+    hidden = await api_client.delete(
+        f"/api/v1/admin/services/{service['id']}",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert hidden.status_code == 200
+    hidden_list = await api_client.get("/api/v1/admin/services?is_active=false")
+    active_list = await api_client.get("/api/v1/admin/services?is_active=true")
+    assert any(item["id"] == service["id"] for item in hidden_list.json()["items"])
+    assert all(item["id"] != service["id"] for item in active_list.json()["items"])
+
+    restored = await api_client.patch(
+        f"/api/v1/admin/services/{service['id']}",
+        json={**payload, "room_ids": [room_id], "master_ids": [master_ids[1]]},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert restored.status_code == 200
+    assert restored.json()["id"] == service["id"]
+    assert restored.json()["is_active"] is True
+
 
 @pytest.mark.asyncio
 async def test_waitlist_requires_and_records_personal_data_consent(
