@@ -134,7 +134,7 @@
             <div class="surface-heading"><div><p class="eyebrow">СТРУКТУРА КАТАЛОГА</p><h2>{{ filteredCategories.length }} разделов в списке</h2></div><div class="toolbar-filters"><select v-model="categoryStatusFilter" aria-label="Статус разделов"><option value="active">Опубликованные</option><option value="hidden">Скрытые</option><option value="all">Все разделы</option></select><span class="muted-note">Скрытые разделы можно вернуть</span></div></div>
             <div v-if="!categories.length" class="empty-state"><span>✧</span><strong>Разделов пока нет</strong><small>Создайте первый раздел каталога.</small></div>
             <div v-else class="category-list">
-              <article v-for="category in filteredCategories" :key="category.id" class="category-row" :class="{ 'category-hidden': !category.is_active }>
+              <article v-for="category in filteredCategories" :key="category.id" class="category-row"  :class="{ 'category-hidden': !category.is_active }">
                 <div class="category-mark">0{{ category.sort_order || category.id }}</div>
                 <div class="category-info"><strong>{{ category.title }}</strong><small>/{{ category.slug }} · {{ category.description || "Описание не задано" }}</small></div>
                 <div class="category-meta"><strong>{{ category.services_count || 0 }}</strong><small>услуг</small></div>
@@ -148,7 +148,7 @@
           <section v-else-if="section === 'services'" class="surface">
             <div class="surface-heading"><div><p class="eyebrow">ПУБЛИЧНЫЙ КАТАЛОГ</p><h2>{{ filteredServices.length }} показано · {{ total }} в базе</h2></div><div class="toolbar-filters"><input v-model="search" class="search-input" placeholder="Поиск услуги…" aria-label="Поиск услуги"><select v-model="categoryFilter" aria-label="Фильтр по разделу"><option value="">Все разделы</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.title }}</option></select><select v-model="serviceStatusFilter" aria-label="Статус услуг"><option value="active">Опубликованные</option><option value="hidden">Скрытые</option><option value="all">Все услуги</option></select></div></div>
             <div class="service-admin-grid">
-              <article v-for="service in filteredServices" :key="service.id" class="service-admin-card" :class="{ 'is-hidden': !service.is_active }>
+              <article v-for="service in filteredServices" :key="service.id" class="service-admin-card"  :class="{ 'is-hidden': !service.is_active }">
                 <div class="service-admin-media">
                   <template v-if="service.media?.length">
                     <img v-if="service.media[0].media_type === 'image'" :src="service.media[0].url" :alt="service.media[0].alt_text || service.title">
