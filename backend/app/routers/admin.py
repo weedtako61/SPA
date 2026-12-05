@@ -584,12 +584,16 @@ async def update_service(
     if service is None:
         raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Услуга не найдена"})
     await _validate_service_relations(session, payload)
-    values = payload.model_dump(exclude={"room_ids", "addon_ids", "media_ids"})
+    values = payload.model_dump(exclude={"room_ids", "master_ids", "addon_ids", "media_ids"})
     for key, value in values.items():
         setattr(service, key, value)
     await _replace_links(
         session, service_rooms, service_rooms.c.service_id, service.id,
         service_rooms.c.room_id, payload.room_ids,
+    )
+    await _replace_links(
+        session, master_services, master_services.c.service_id, service.id,
+        master_services.c.master_id, payload.master_ids,
     )
     await _replace_links(
         session, service_addons, service_addons.c.service_id, service.id,
