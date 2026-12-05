@@ -367,5 +367,8 @@ class Waitlist(Base):
     guest_name: Mapped[str] = mapped_column(String(80))
     guest_phone: Mapped[str] = mapped_column(String(20))
     guest_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    personal_data_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    consent_at: Mapped[Any | None] = mapped_column(UTCDateTime(), nullable=True)
+    policy_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="waiting")
     created_at: Mapped[Any] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
