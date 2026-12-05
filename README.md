@@ -54,9 +54,9 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 Не закрывай первое окно: в нём работает API. Медиа при локальной разработке хранятся в `backend\media`.
 
-### 2. Публичный сайт
+### 2. Публичный сайт и административная панель
 
-Во втором окне PowerShell:
+Во втором окне PowerShell из корня проекта:
 
 ```powershell
 cd F:\SPA
@@ -64,24 +64,15 @@ npm ci
 if (-not (Test-Path frontend-client/.env)) {
     Copy-Item frontend-client/.env.example frontend-client/.env
 }
-npm run dev:client
-```
-
-Открой http://localhost:5173.
-
-### 3. Административная панель
-
-В третьем окне PowerShell:
-
-```powershell
-cd F:\SPA
 if (-not (Test-Path frontend-admin/.env)) {
     Copy-Item frontend-admin/.env.example frontend-admin/.env
 }
-npm run dev:admin
+npm run dev:client
 ```
 
-Открой http://localhost:5174/admin/. Не закрывай это окно, пока работаешь с админкой. Для входа используй email и пароль, введённые в шаге `create-admin`.
+Команда `npm run dev:client` запускает оба Vite-приложения: публичный React-сайт на порту 5173 и Vue-админку на внутреннем порту 5174. Админка проксируется через origin публичного сайта, поэтому в браузере используй единый адрес **http://localhost:5173/admin/**. Не запускай `npm run dev:admin` параллельно с этим сценарием. Не закрывай окно PowerShell, пока работаешь с интерфейсами.
+
+Для входа используй email и пароль, введённые в шаге `create-admin`.
 
 ## Локальная разработка на Linux/macOS
 
@@ -104,14 +95,14 @@ python -m app.cli create-admin
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-В отдельных терминалах из корня репозитория запусти `npm ci`, затем `npm run dev:client` и `npm run dev:admin`.
+Из корня репозитория выполни `npm ci`, затем `npm run dev:client`: команда поднимет публичный сайт и админку. Используй адрес `http://localhost:5173/admin/`.
 
 ## Адреса локального стенда
 
 | Часть | Адрес |
 |---|---|
 | Публичный сайт | http://localhost:5173 |
-| Админ-панель | http://localhost:5174/admin/ |
+| Админ-панель | http://localhost:5173/admin/ |
 | API health | http://127.0.0.1:8000/health |
 | API docs (development) | http://127.0.0.1:8000/docs |
 
