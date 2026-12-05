@@ -58,6 +58,8 @@ jobs:
           npm ci --no-audit --no-fund
       - name: Validate local development launcher
         run: node --check scripts/dev-stack.mjs
+      - name: Smoke-test the public and admin dev routes on port 5173
+        run: node scripts/smoke-dev-stack.mjs
       - name: Type-check and build public client
         env:
           VITE_PUBLIC_WEB_URL: https://aquaspa.example
