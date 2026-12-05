@@ -75,6 +75,7 @@ def install_error_handlers(app: FastAPI) -> None:
             request.url.path,
             request.method,
             type(exc).__name__,
+            exc_info=True,
         )
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
