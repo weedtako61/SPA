@@ -521,7 +521,7 @@ const sectionEyebrow = computed(() => ({
 } as Record<string,string>)[section.value] || "УПРАВЛЕНИЕ / AQUASPA");
 const columns = computed(() =>
   section.value === "bookings" ? ["code","service_title","guest_name","guest_phone","start_at","price_minor","status"] :
-  section.value === "waitlist" ? ["guest_name","guest_phone","desired_date","time_from","time_to","status"] :
+  section.value === "waitlist" ? ["guest_name","guest_phone","desired_date","time_from","time_to","personal_data_consent","consent_at","status"] :
   section.value === "audit-log" ? ["admin_id","action","entity","entity_id","created_at"] :
   section.value === "services" ? ["title","slug","duration_min","price_minor","is_active"] :
   config.value?.columns || []
@@ -540,7 +540,7 @@ function bytes(size: number) { if(size<1024)return size+" Б"; if(size<1024*1024
 function dateTime(value: unknown) { if(!value)return "—"; const d=new Date(String(value)); return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"}).format(d); }
 function formatValue(value: unknown) { if(value===null||value===undefined||value==="")return "—"; if(typeof value==="boolean")return value?"Да":"Нет"; if(typeof value==="object")return JSON.stringify(value); return String(value); }
 function statusName(status: string) { return ({pending:"Ожидает",confirmed:"Подтверждена",completed:"Завершена",cancelled:"Отменена",no_show:"Неявка",expired:"Истекла",waiting:"Ожидает",notified:"Уведомлён",booked:"Записан"} as Record<string,string>)[status] || status; }
-function label(key: string) { return ({id:"ID",code:"Код",service_title:"Услуга",guest_name:"Гость",guest_phone:"Телефон",guest_email:"Email",start_at:"Начало",end_at:"Окончание",price_minor:"Стоимость",status:"Статус",title:"Название",slug:"Адрес",is_active:"Активность",full_name:"Мастер",specialty:"Специализация",experience_years:"Опыт, лет",capacity:"Вместимость",zone_type:"Тип зоны",temp_c:"Температура",humidity_pct:"Влажность",extra_duration_min:"Доп. минуты",master_id:"ID мастера",room_id:"ID помещения",weekday:"День недели",start_time:"С",end_time:"До",reason:"Причина",desired_date:"Дата",time_from:"С",time_to:"До",admin_id:"ID сотрудника",action:"Действие",entity:"Сущность",entity_id:"ID сущности",created_at:"Создано"} as Record<string,string>)[key] || key; }
+function label(key: string) { return ({id:"ID",code:"Код",service_title:"Услуга",guest_name:"Гость",guest_phone:"Телефон",guest_email:"Email",start_at:"Начало",end_at:"Окончание",price_minor:"Стоимость",status:"Статус",title:"Название",slug:"Адрес",is_active:"Активность",full_name:"Мастер",specialty:"Специализация",experience_years:"Опыт, лет",capacity:"Вместимость",zone_type:"Тип зоны",temp_c:"Температура",humidity_pct:"Влажность",extra_duration_min:"Доп. минуты",master_id:"ID мастера",room_id:"ID помещения",weekday:"День недели",start_time:"С",end_time:"До",reason:"Причина",desired_date:"Дата",time_from:"С",time_to:"До",admin_id:"ID сотрудника",action:"Действие",entity:"Сущность",entity_id:"ID сущности",created_at:"Создано",personal_data_consent:"Согласие на ПД",consent_at:"Согласие от"} as Record<string,string>)[key] || key; }
 
 async function csrfInit() {
   const response = await fetch(BASE + "/admin/auth/csrf", { credentials: "include" });
