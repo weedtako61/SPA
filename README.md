@@ -37,6 +37,10 @@ if (-not (Test-Path .env)) {
     Copy-Item .env.example .env
 }
 (Get-Content .env) -replace 'COOKIE_SECURE=true', 'COOKIE_SECURE=false' | Set-Content .env
+# Для салона во Вьетнаме дополнительно укажи в .env:
+# CURRENCY=VND
+# SALON_TIMEZONE=Asia/Ho_Chi_Minh
+# PHONE_DEFAULT_REGION=VN
 
 cd backend
 python -m alembic upgrade head
@@ -145,7 +149,7 @@ python -m alembic upgrade head
 
 ```sh
 cp .env.production.example .env
-# Настрой SECRET_KEY, HTTPS origin/URL, часовой пояс и данные салона.
+# Настрой SECRET_KEY, HTTPS origin/URL, часовой пояс, CURRENCY и PHONE_DEFAULT_REGION (VN для Вьетнама).
 docker compose --env-file .env up -d --build
 docker compose exec api python -m app.cli seed
 docker compose exec api python -m app.cli create-admin
