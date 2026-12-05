@@ -391,8 +391,8 @@ const currencyDigits = computed(() => {
     return 2;
   }
 });
-const priceInputStep = computed(() => 1 / (10 ** currencyDigits.value));
-const currencyScale = computed(() => 10 ** currencyDigits.value);
+const priceInputStep = computed(() => 1 / (10 ** (currencyDigits.value ?? 2)));
+const currencyScale = computed(() => 10 ** (currencyDigits.value ?? 2));
 const workingHours = ref<Record<string, { closed: boolean; start: string; end: string }>>({});
 const editorOpen = ref(false);
 const editorError = ref("");
