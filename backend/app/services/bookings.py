@@ -31,7 +31,7 @@ def _token_digest(token: str) -> str:
 
 def _cancel_token(idempotency_key: str | None, code: str) -> str:
     if idempotency_key:
-        payload = f"aquaspa-cancel:{idempotency_key}:{code}".encode("utf-8")
+        payload = f"aquaspa-cancel:{idempotency_key}:{code}".encode()
         return hmac.new(settings.secret_key.encode("utf-8"), payload, hashlib.sha256).hexdigest()
     return secrets.token_urlsafe(32)
 
