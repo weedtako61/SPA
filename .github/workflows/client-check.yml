@@ -41,14 +41,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20.18.1"
-      - name: Install workspaces
+          node-version: "24"
+      - name: Synchronize npm lockfile and install workspaces
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --no-audit --no-fund
-          fi
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
       - name: Validate local development launcher
         run: node --check scripts/dev-stack.mjs
       - name: Type-check and build public client
