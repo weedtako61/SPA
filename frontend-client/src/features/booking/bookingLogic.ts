@@ -153,7 +153,8 @@ export function formatMoney(priceMinor: number, currency: string): string {
   return new Intl.NumberFormat("ru-RU", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0
+    minimumFractionDigits: 0,
+    maximumFractionDigits: Math.round(Math.log10(scale))
   }).format(priceMinor / scale);
 }
 
