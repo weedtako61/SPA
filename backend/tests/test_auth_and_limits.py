@@ -236,3 +236,43 @@ def test_local_csrf_origin_accepts_loopback_aliases_only_on_configured_ports() -
     assert not is_allowed_origin("http://127.0.0.1:5175")
     assert not is_allowed_origin("http://attacker.localhost:5173")
     assert not is_allowed_origin("https://127.0.0.1:5173")
+
+
+@pytest.mark.asyncio
+async def test_admin_login_accepts_loopback_alias_origin(api_client: AsyncClient) -> None:
+    _, password = await create_owner()
+    csrf_response = await api_client.get("/api/v1/admin/auth/csrf")
+    csrf_token = csrf_response.json()["csrf_token"]
+
+    response = await api_client.post(
+        "/api/v1/admin/auth/login",
+        json={"email": "owner@example.com", "password": password},
+        headers={
+            "Origin": "http://127.0.0.1:5173",
+            "X-CSRF-Token": csrf_token,
+            "X-Login-Email": "owner@example.com",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["admin"]["email"] == "owner@example.com"
+
+
+@pytest.mark.asyncio
+async def test_admin_login_rejects_untrusted_origin(api_client: AsyncClient) -> None:
+    _, password = await create_owner()
+    csrf_response = await api_client.get("/api/v1/admin/auth/csrf")
+    csrf_token = csrf_response.json()["csrf_token"]
+
+    response = await api_client.post(
+        "/api/v1/admin/auth/login",
+        json={"email": "owner@example.com", "password": password},
+        headers={
+            "Origin": "https://attacker.example",
+            "X-CSRF-Token": csrf_token,
+            "X-Login-Email": "owner@example.com",
+        },
+    )
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "origin_forbidden"
