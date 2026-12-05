@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import secrets
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -17,6 +18,8 @@ from app.config import settings
 from app.database import get_session
 from app.models import AdminSession, AdminUser
 from app.security.tokens import TokenError, decode_token, digest_jti
+
+logger = logging.getLogger("aquaspa.security")
 
 
 _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -84,6 +87,11 @@ async def csrf_protect(request: Request) -> None:
         )
     origin = request.headers.get("origin")
     if origin and not is_allowed_origin(origin):
+        logger.warning(
+            "csrf_origin_rejected origin=%r allowed_origins=%r",
+            origin,
+            settings.allowed_origins,
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "origin_forbidden", "message": "Источник запроса не разрешён"},
