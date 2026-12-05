@@ -7,6 +7,7 @@ import {
   canAdvance,
   clearBookingDraft,
   formatMoney,
+  currencyMinorUnitScale,
   loadBookingDraft,
   saveBookingDraft,
   toggleAddon
@@ -50,8 +51,11 @@ describe("booking quote", () => {
     expect(toggleAddon([1, 2], 1)).toEqual([2]);
   });
 
-  it("formats ruble minor units", () => {
+  it("formats currencies with and without fractional minor units", () => {
+    expect(currencyMinorUnitScale("RUB")).toBe(100);
+    expect(currencyMinorUnitScale("VND")).toBe(1);
     expect(formatMoney(450000, "RUB").replace(/[\s\u00a0\u202f]/g, "")).toContain("4500");
+    expect(formatMoney(450000, "VND").replace(/[\s\u00a0\u202f]/g, "")).toContain("450000");
   });
 });
 
