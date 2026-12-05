@@ -219,7 +219,7 @@ async def test_new_service_requires_resources_and_returns_available_slots(
         headers={"X-CSRF-Token": csrf},
     )
     assert missing_room.status_code == 422
-    assert missing_room.json()["detail"]["code"] == "service_room_required"
+    assert missing_room.json()["code"] == "service_room_required"
 
     missing_master = await api_client.post(
         "/api/v1/admin/services",
@@ -227,7 +227,7 @@ async def test_new_service_requires_resources_and_returns_available_slots(
         headers={"X-CSRF-Token": csrf},
     )
     assert missing_master.status_code == 422
-    assert missing_master.json()["detail"]["code"] == "service_master_required"
+    assert missing_master.json()["code"] == "service_master_required"
 
     created = await api_client.post(
         "/api/v1/admin/services",
