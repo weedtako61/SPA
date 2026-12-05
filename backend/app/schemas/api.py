@@ -188,6 +188,7 @@ class WaitlistCreate(BaseModel):
     guest_name: str = Field(min_length=2, max_length=80)
     guest_phone: str = Field(min_length=5, max_length=40)
     guest_email: EmailStr | None = None
+    personal_data_consent: bool
     honeypot: str = Field(default="", max_length=200)
     turnstile_token: str | None = Field(default=None, max_length=2048)
 
