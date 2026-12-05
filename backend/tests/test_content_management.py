@@ -177,7 +177,9 @@ async def test_waitlist_requires_and_records_personal_data_consent(
     assert accepted.status_code == 201
 
     async with SessionFactory() as session:
-        entry = await session.scalar(select(Waitlist).where(Waitlist.id == accepted.json()["id"]))
+        entry = await session.scalar(
+            select(Waitlist).where(Waitlist.guest_name == "Тест согласия")
+        )
         assert entry is not None
         assert entry.personal_data_consent is True
         assert entry.consent_at is not None
