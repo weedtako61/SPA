@@ -244,11 +244,15 @@ async def calculate_availability(
         ).all()
     )
     if not room_ids:
-        return []
+        raise AvailabilityError(
+            "Для этой услуги не назначено активное помещение. Обратитесь к администратору салона."
+        )
 
     masters = await _candidate_masters(session, service, master_id)
     if service.requires_master and not masters:
-        return []
+        raise AvailabilityError(
+            "Для этой услуги ещё не назначен доступный мастер. Обратитесь к администратору салона."
+        )
     actual_master_ids = [master.id for master in masters if master is not None]
     loads = await _daily_master_loads(
         session, actual_master_ids, day_start_utc, day_end_utc, now_utc
