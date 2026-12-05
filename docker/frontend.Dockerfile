@@ -1,6 +1,7 @@
-FROM node:20.18.1-bookworm-slim AS build
+FROM node:24-bookworm-slim AS build
 WORKDIR /repo
 COPY package.json ./
+COPY package-lock.json ./
 COPY frontend-client/package.json ./frontend-client/package.json
 COPY frontend-admin/package.json ./frontend-admin/package.json
 COPY packages/design-tokens/package.json ./packages/design-tokens/package.json
@@ -9,7 +10,7 @@ COPY packages/design-tokens/tailwind-preset.d.cts ./packages/design-tokens/tailw
 COPY packages/design-tokens/src ./packages/design-tokens/src
 COPY frontend-client ./frontend-client
 COPY frontend-admin ./frontend-admin
-RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+RUN npm ci --no-audit --no-fund
 ARG VITE_PUBLIC_WEB_URL
 ARG VITE_SALON_PHONE
 ARG VITE_SALON_ADDRESS
