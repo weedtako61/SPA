@@ -26,7 +26,7 @@ class BookingError(ValueError):
 
 
 def _token_digest(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def _cancel_token(idempotency_key: str | None, code: str) -> str:
