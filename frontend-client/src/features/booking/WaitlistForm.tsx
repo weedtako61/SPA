@@ -56,7 +56,7 @@ export function WaitlistForm({ serviceId, masterId, date }: WaitlistFormProps) {
       </label>
       <label>
         Телефон
-        <input value={phone} onChange={(event) => setPhone(event.target.value)} type="tel" minLength={5} maxLength={40} required autoComplete="tel" placeholder="+7 900 000-00-00" />
+        <input value={phone} onChange={(event) => setPhone(event.target.value)} type="tel" minLength={5} maxLength={40} required autoComplete="tel" placeholder="Введите номер с кодом страны" />
       </label>
       <label>
         Email <span className="optional-label">необязательно</span>
