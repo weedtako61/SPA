@@ -32,7 +32,6 @@ from app.schemas.api import (
     BookingCreated,
     BookingPublicRead,
     PromoVideoRead,
-    ServiceRead,
     WaitlistCreate,
 )
 from app.security.rate_limit import limiter
