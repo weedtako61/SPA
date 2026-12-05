@@ -146,6 +146,15 @@ async def _service_dict(session: AsyncSession, service: Service) -> dict[str, ob
             )
         ).all()
     )
+    master_ids = list(
+        (
+            await session.scalars(
+                select(master_services.c.master_id).where(
+                    master_services.c.service_id == service.id
+                )
+            )
+        ).all()
+    )
     media_rows = (
         await session.execute(
             select(MediaAsset, service_media.c.sort_order)
@@ -170,6 +179,7 @@ async def _service_dict(session: AsyncSession, service: Service) -> dict[str, ob
         "is_active": service.is_active,
         "sort_order": service.sort_order,
         "room_ids": room_ids,
+        "master_ids": master_ids,
         "addon_ids": addon_ids,
         "media_ids": [asset.id for asset, _ in media_rows],
         "media": [_media_dict(asset, order) for asset, order in media_rows],
@@ -190,11 +200,45 @@ async def _validate_service_relations(
             status_code=422,
             detail={"code": "category_not_found", "message": "Категория не найдена"},
         )
-    for room_id in payload.room_ids:
-        if await session.get(Room, room_id) is None:
+    if payload.is_active and not payload.room_ids:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "service_room_required",
+                "message": "Для публикации услуги назначьте хотя бы одно активное помещение — без него нельзя рассчитать свободные слоты",
+            },
+        )
+    active_room_found = False
+    for room_id in set(payload.room_ids):
+        room = await session.get(Room, room_id)
+        if room is None:
             raise HTTPException(
                 status_code=422,
                 detail={"code": "room_not_found", "message": f"Помещение {room_id} не найдено"},
+            )
+        active_room_found = active_room_found or room.is_active
+    if payload.is_active and not active_room_found:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "service_active_room_required",
+                "message": "Для публикации услуги выберите хотя бы одно включённое помещение",
+            },
+        )
+    if payload.requires_master and payload.is_active and not payload.master_ids:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "service_master_required",
+                "message": "Услуга требует мастера. Назначьте хотя бы одного мастера с рабочим графиком",
+            },
+        )
+    for master_id in set(payload.master_ids):
+        master = await session.get(Master, master_id)
+        if master is None or (payload.requires_master and payload.is_active and not master.is_active):
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "master_not_available", "message": f"Мастер {master_id} не найден или неактивен"},
             )
     for addon_id in payload.addon_ids:
         if await session.get(Addon, addon_id) is None:
@@ -506,13 +550,17 @@ async def create_service(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, object]:
     await _validate_service_relations(session, payload)
-    values = payload.model_dump(exclude={"room_ids", "addon_ids", "media_ids"})
+    values = payload.model_dump(exclude={"room_ids", "master_ids", "addon_ids", "media_ids"})
     service = Service(**values)
     session.add(service)
     await session.flush()
     await _replace_links(
         session, service_rooms, service_rooms.c.service_id, service.id,
         service_rooms.c.room_id, payload.room_ids,
+    )
+    await _replace_links(
+        session, master_services, master_services.c.service_id, service.id,
+        master_services.c.master_id, payload.master_ids,
     )
     await _replace_links(
         session, service_addons, service_addons.c.service_id, service.id,
