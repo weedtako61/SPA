@@ -27,7 +27,7 @@ async def csrf_protect(request: Request) -> None:
             detail={"code": "csrf_failed", "message": "CSRF-проверка не пройдена"},
         )
     origin = request.headers.get("origin")
-    if origin and origin not in settings.cors_origins:
+    if origin and origin.rstrip("/") not in settings.allowed_origins:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "origin_forbidden", "message": "Источник запроса не разрешён"},
