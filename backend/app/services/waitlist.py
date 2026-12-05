@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.database import immediate_session
-from app.models import Master, SalonSettings, Service, Waitlist
+from app.models import Master, SalonSettings, Service, Waitlist, utc_now
 from app.services.notifications import notification_service
 
 
@@ -27,9 +27,13 @@ async def create_waitlist_entry(
     guest_name: str,
     guest_phone: str,
     guest_email: str | None,
+    personal_data_consent: bool,
+    policy_version: str,
 ) -> Waitlist:
     if time_from >= time_to:
         raise WaitlistError("Время окончания должно быть позже начала")
+    if not personal_data_consent:
+        raise WaitlistError("Для листа ожидания требуется согласие на обработку персональных данных")
 
     async with immediate_session() as session:
         salon = await session.get(SalonSettings, 1)
@@ -65,6 +69,9 @@ async def create_waitlist_entry(
             guest_name=guest_name,
             guest_phone=guest_phone,
             guest_email=guest_email,
+            personal_data_consent=True,
+            consent_at=utc_now(),
+            policy_version=policy_version,
             status="waiting",
         )
         session.add(entry)
