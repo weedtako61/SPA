@@ -276,3 +276,29 @@ async def test_admin_login_rejects_untrusted_origin(api_client: AsyncClient) -> 
 
     assert response.status_code == 403
     assert response.json()["code"] == "origin_forbidden"
+
+
+def test_guest_phone_validation_uses_salon_default_region(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.config import settings
+    from app.schemas.api import BookingCreate, WaitlistCreate
+
+    monkeypatch.setattr(settings, "phone_default_region", "VN")
+    booking = BookingCreate(
+        service_id=1,
+        start_at=datetime.now(UTC),
+        guest_name="Nguyen Van A",
+        guest_phone="0912345678",
+        contraindications_ack=True,
+        personal_data_consent=True,
+    )
+    waitlist = WaitlistCreate(
+        service_id=1,
+        desired_date=(datetime.now(UTC) + timedelta(days=2)).date(),
+        time_from=datetime.strptime("10:00", "%H:%M").time(),
+        time_to=datetime.strptime("11:00", "%H:%M").time(),
+        guest_name="Nguyen Van A",
+        guest_phone="0912345678",
+    )
+
+    assert booking.guest_phone == "+84912345678"
+    assert waitlist.guest_phone == "+84912345678"
