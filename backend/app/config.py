@@ -115,6 +115,16 @@ class Settings(BaseSettings):
         return self
 
     @property
+    def allowed_origins(self) -> list[str]:
+        """Return normalized, explicitly configured browser origins.
+
+        PUBLIC_WEB_URL is always included so the public client origin remains
+        authorized for admin requests even when CORS_ORIGINS was customized.
+        """
+        origins = [*self.cors_origins, self.public_web_url]
+        return list(dict.fromkeys(origin.rstrip("/") for origin in origins if origin))
+
+    @property
     def is_production(self) -> bool:
         return self.app_env == "production"
 
