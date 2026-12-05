@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 from starlette import status
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from sqlalchemy.exc import IntegrityError
 
 logger = logging.getLogger("aquaspa.errors")
 
@@ -45,6 +46,24 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content={"code": "validation_error", "message": message},
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def integrity_error_handler(
+        request: Request, exc: IntegrityError
+    ) -> JSONResponse:
+        del exc
+        logger.info(
+            "database_integrity_conflict path=%s method=%s",
+            request.url.path,
+            request.method,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "code": "resource_conflict",
+                "message": "Изменение конфликтует с существующими данными",
+            },
         )
 
     @app.exception_handler(Exception)
