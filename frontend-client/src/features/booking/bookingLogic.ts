@@ -136,12 +136,25 @@ export function buildBookingPayload(
   };
 }
 
+export function currencyMinorUnitScale(currency: string): number {
+  try {
+    const digits = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency
+    }).resolvedOptions().maximumFractionDigits;
+    return 10 ** digits;
+  } catch {
+    return 100;
+  }
+}
+
 export function formatMoney(priceMinor: number, currency: string): string {
+  const scale = currencyMinorUnitScale(currency);
   return new Intl.NumberFormat("ru-RU", {
     style: "currency",
     currency,
     maximumFractionDigits: 0
-  }).format(priceMinor / 100);
+  }).format(priceMinor / scale);
 }
 
 export function formatSlotTime(value: string, timeZone?: string): string {
