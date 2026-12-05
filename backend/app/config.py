@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     jwt_algorithm: Literal["HS256"] = "HS256"
     access_token_minutes: int = 30
     refresh_token_days: int = 14
-    cookie_secure: bool = True
+    cookie_secure: bool = False
     login_lockout_threshold: int = 5
     login_lockout_minutes: int = 15
 
@@ -116,13 +116,32 @@ class Settings(BaseSettings):
 
     @property
     def allowed_origins(self) -> list[str]:
-        """Return normalized, explicitly configured browser origins.
-
-        PUBLIC_WEB_URL is always included so the public client origin remains
-        authorized for admin requests even when CORS_ORIGINS was customized.
-        """
+        """Return normalized browser origins, including local loopback aliases in dev."""
         origins = [*self.cors_origins, self.public_web_url]
-        return list(dict.fromkeys(origin.rstrip("/") for origin in origins if origin))
+        normalized = list(dict.fromkeys(
+            origin.rstrip("/") for origin in origins if origin
+        ))
+        if self.is_production:
+            return normalized
+
+        # localhost and 127.0.0.1 are different browser origins. For local
+        # development only, allow equivalent loopback names on the same port.
+        loopback_hosts = {"localhost", "127.0.0.1", "::1"}
+        aliases: list[str] = []
+        for origin in normalized:
+            parsed = urlsplit(origin)
+            if parsed.scheme not in {"http", "https"} or parsed.hostname not in loopback_hosts:
+                continue
+            try:
+                port = parsed.port
+            except ValueError:
+                continue
+            for host in loopback_hosts:
+                authority = f"[{host}]" if ":" in host else host
+                if port is not None:
+                    authority = f"{authority}:{port}"
+                aliases.append(f"{parsed.scheme}://{authority}")
+        return list(dict.fromkeys([*normalized, *aliases]))
 
     @property
     def is_production(self) -> bool:
