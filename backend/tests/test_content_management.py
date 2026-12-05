@@ -134,6 +134,32 @@ async def test_media_upload_attaches_to_service_and_is_guarded_from_deletion(
     )
     assert public_service["media"][0]["url"] == asset["url"]
 
+
+    duplicate_service = await api_client.post(
+        "/api/v1/admin/services",
+        json={
+            "category_id": 1,
+            "slug": "media-library-test-service",
+            "title": "Повторный slug",
+            "short_desc": "Дубликат",
+            "description": "Проверка конфликтов уникальности",
+            "duration_min": 45,
+            "buffer_min": 10,
+            "price_minor": 125000,
+            "requires_master": False,
+            "min_lead_minutes": 30,
+            "is_featured": False,
+            "is_active": True,
+            "sort_order": 1000,
+            "room_ids": [],
+            "addon_ids": [],
+            "media_ids": [],
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert duplicate_service.status_code == 409
+    assert duplicate_service.json()["code"] == "resource_conflict"
+
     rejected_delete = await api_client.delete(
         f"/api/v1/admin/media/{asset['id']}",
         headers={"X-CSRF-Token": csrf},
