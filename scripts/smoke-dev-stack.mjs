@@ -33,9 +33,10 @@ async function verifyRoutes() {
     throw new Error("Vue admin HTML was not proxied through /admin/");
   }
 
-  const scriptMatch = adminHtml.match(/<script[^>]+src="([^"]+)"[^>]*><\/script>/);
+  const scriptMatches = [...adminHtml.matchAll(/<script[^>]+src="([^"]+)"[^>]*><\/script>/g)];
+  const scriptMatch = scriptMatches.find((match) => /\/src\/main\.ts(?:[?"]|$)/.test(match[1]));
   if (!scriptMatch) {
-    throw new Error("Admin HTML did not include its Vite entry module");
+    throw new Error("Admin HTML did not include the Vue src/main.ts entry module");
   }
   const scriptUrl = new URL(scriptMatch[1], origin);
   if (!scriptUrl.pathname.startsWith("/admin/")) {
