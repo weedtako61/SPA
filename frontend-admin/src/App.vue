@@ -593,11 +593,12 @@ async function signOut() {
 async function select(next: string) { section.value=next;page.value=1;menuOpen.value=false;search.value="";error.value="";notice.value="";await load(); }
 
 async function fetchOptions() {
-  const [rooms,addons,masters,services,library]=await Promise.all([
+  const [rooms,addons,masters,services,library,salonSettings]=await Promise.all([
     api("/admin/rooms?page_size=100"),api("/admin/addons?page_size=100"),
     api("/admin/masters?page_size=100"),api("/admin/services?page_size=100"),
-    api("/admin/media?page_size=100")
+    api("/admin/media?page_size=100"),api("/admin/settings")
   ]);
+  settings.value=salonSettings;
   options.value={rooms:rooms.items||[],addons:addons.items||[],masters:masters.items||[],services:services.items||[],media:library.items||[]};
 }
 async function load() {
