@@ -13,7 +13,8 @@ export default defineConfig({
       // through the public client origin at http://localhost:5173/admin/.
       "/admin": {
         target: "http://127.0.0.1:5174",
-        changeOrigin: true
+        changeOrigin: true,
+        ws: true
       },
       "/api": {
         target: apiTarget,
