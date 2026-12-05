@@ -605,6 +605,7 @@ async function load() {
   if(!identity.value)return;
   loading.value=true;error.value="";
   try {
+    if(!settings.value.currency) settings.value=await api("/admin/settings");
     if(section.value==="dashboard"){dashboard.value=await api("/admin/dashboard");return;}
     if(section.value==="categories"){categories.value=await api("/admin/categories");total.value=categories.value.length;return;}
     if(section.value==="media"){
