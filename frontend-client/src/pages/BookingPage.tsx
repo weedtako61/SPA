@@ -545,7 +545,7 @@ export function BookingPage() {
                       </label>
                       <label className="field">
                         Телефон
-                        <input value={guest.phone} onChange={(event) => updateGuest("phone", event.target.value)} type="tel" minLength={5} maxLength={40} required autoComplete="tel" placeholder="+7 900 000-00-00" />
+                        <input value={guest.phone} onChange={(event) => updateGuest("phone", event.target.value)} type="tel" minLength={5} maxLength={40} required autoComplete="tel" placeholder="Введите номер с кодом страны" />
                         <small>Номер будет нормализован в международный формат при обработке записи.</small>
                       </label>
                       <label className="field">
