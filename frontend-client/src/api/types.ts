@@ -143,6 +143,7 @@ export interface WaitlistPayload {
   guest_name: string;
   guest_phone: string;
   guest_email?: string | null;
+  personal_data_consent: boolean;
   honeypot: string;
 }
 
