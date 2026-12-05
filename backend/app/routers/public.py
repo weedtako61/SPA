@@ -467,6 +467,8 @@ async def post_waitlist(
             guest_name=payload.guest_name,
             guest_phone=payload.guest_phone,
             guest_email=str(payload.guest_email) if payload.guest_email else None,
+            personal_data_consent=payload.personal_data_consent,
+            policy_version=settings.policy_version,
         )
     except WaitlistError as exc:
         raise HTTPException(
