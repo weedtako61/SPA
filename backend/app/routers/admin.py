@@ -527,12 +527,18 @@ async def admin_services(
     session: Annotated[AsyncSession, Depends(get_session)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
+    is_active: bool | None = Query(default=None),
 ) -> dict[str, object]:
-    total = int(await session.scalar(select(func.count(Service.id))) or 0)
+    statement = select(Service)
+    count_statement = select(func.count(Service.id))
+    if is_active is not None:
+        statement = statement.where(Service.is_active.is_(is_active))
+        count_statement = count_statement.where(Service.is_active.is_(is_active))
+    total = int(await session.scalar(count_statement) or 0)
     rows = list(
         (
             await session.scalars(
-                select(Service)
+                statement
                 .order_by(Service.sort_order, Service.id)
                 .offset((page - 1) * page_size)
                 .limit(page_size)
