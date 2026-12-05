@@ -549,8 +549,26 @@ function initials(value: string) { return value.split("@")[0].split(/[._-]/).map
 function plural(value: number, forms: string[]) { const n=Math.abs(value)%100; const n1=n%10; if(n>10&&n<20)return forms[2]; if(n1>1&&n1<5)return forms[1]; if(n1===1)return forms[0]; return forms[2]; }
 function money(minor: unknown) { const value=Number(minor || 0)/currencyScale.value; return new Intl.NumberFormat("ru-RU",{style:"currency",currency:settings.value.currency || "RUB",minimumFractionDigits:0,maximumFractionDigits:currencyDigits.value ?? 2}).format(value); }
 function bytes(size: number) { if(size<1024)return size+" Б"; if(size<1024*1024)return (size/1024).toFixed(0)+" КБ"; return (size/1024/1024).toFixed(1)+" МБ"; }
-function dateTime(value: unknown) { if(!value)return "—"; const d=new Date(String(value)); return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"}).format(d); }
-function formatValue(value: unknown) { if(value===null||value===undefined||value==="")return "—"; if(typeof value==="boolean")return value?"Да":"Нет"; if(typeof value==="object")return JSON.stringify(value); return String(value); }
+function dateTime(value: unknown) {
+  if(!value)return "—";
+  const d=new Date(String(value));
+  if(Number.isNaN(d.getTime()))return String(value);
+  const timeZone = typeof settings.value.salon_timezone === "string"
+    ? settings.value.salon_timezone
+    : undefined;
+  return new Intl.DateTimeFormat("ru-RU",{
+    dateStyle:"short",
+    timeStyle:"short",
+    ...(timeZone ? {timeZone} : {})
+  }).format(d);
+}
+function formatValue(value: unknown) {
+  if(value===null||value===undefined||value==="")return "—";
+  if(typeof value==="boolean")return value?"Да":"Нет";
+  if(typeof value==="object")return JSON.stringify(value);
+  if(typeof value==="string" && /^\d{4}-\d{2}-\d{2}T/.test(value))return dateTime(value);
+  return String(value);
+}
 function statusName(status: string) { return ({pending:"Ожидает",confirmed:"Подтверждена",completed:"Завершена",cancelled:"Отменена",no_show:"Неявка",expired:"Истекла",waiting:"Ожидает",notified:"Уведомлён",booked:"Записан"} as Record<string,string>)[status] || status; }
 function label(key: string) { return ({id:"ID",code:"Код",service_title:"Услуга",guest_name:"Гость",guest_phone:"Телефон",guest_email:"Email",start_at:"Начало",end_at:"Окончание",price_minor:"Стоимость",status:"Статус",title:"Название",slug:"Адрес",is_active:"Активность",full_name:"Мастер",specialty:"Специализация",experience_years:"Опыт, лет",capacity:"Вместимость",zone_type:"Тип зоны",temp_c:"Температура",humidity_pct:"Влажность",extra_duration_min:"Доп. минуты",master_id:"ID мастера",room_id:"ID помещения",weekday:"День недели",start_time:"С",end_time:"До",reason:"Причина",desired_date:"Дата",time_from:"С",time_to:"До",admin_id:"ID сотрудника",action:"Действие",entity:"Сущность",entity_id:"ID сущности",created_at:"Создано",personal_data_consent:"Согласие на ПД",consent_at:"Согласие от"} as Record<string,string>)[key] || key; }
 
