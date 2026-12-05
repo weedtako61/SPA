@@ -143,7 +143,7 @@ python -m alembic upgrade head
 
 В GitHub Actions выполняются frontend type-check/build/tests, backend tests на Python 3.12, Windows tests на Python 3.13 с миграциями, проверка Compose и сборка API/web Docker images.
 
-Для технического ревью, демонстрации и приёмки см. [docs/PORTFOLIO_QUALITY.md](docs/PORTFOLIO_QUALITY.md). Production deployment и backup/restore — [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Для технического ревью см. [отчёт аудита кода](docs/CODE_AUDIT.md) и [матрицу качества портфолио](docs/PORTFOLIO_QUALITY.md). Production deployment и backup/restore — [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Production через Docker Compose
 
