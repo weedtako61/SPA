@@ -57,7 +57,7 @@ export function HomePage() {
     url: siteConfig.publicUrl,
     ...(siteConfig.phone ? { telephone: siteConfig.phone } : {}),
     ...(siteConfig.address ? { address: siteConfig.address } : {}),
-    priceRange: "₽₽₽",
+    priceRange: "Премиальный ценовой сегмент",
     currenciesAccepted: currency
   };
 
