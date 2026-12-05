@@ -23,7 +23,7 @@ ENV VITE_PUBLIC_WEB_URL=${VITE_PUBLIC_WEB_URL} \
     VITE_SALON_HOURS=${VITE_SALON_HOURS}
 RUN npm run build:client && npm run build:admin
 
-FROM nginx:1.27.3-alpine
+FROM nginx:1.30.8-alpine
 RUN mkdir -p /etc/nginx/snippets
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/aquaspa-security-headers.conf /etc/nginx/snippets/aquaspa-security-headers.conf
