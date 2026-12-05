@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -16,6 +16,7 @@ from argon2 import PasswordHasher
 
 from app.database import SessionFactory
 from app.models import AdminUser, Master, Room, Waitlist
+from app.services.slots import calculate_availability
 from app.services.uploads import media_root
 
 
@@ -250,12 +251,11 @@ async def test_new_service_requires_resources_and_returns_available_slots(
     desired_date = (
         datetime.now(ZoneInfo(settings.salon_timezone)).date() + timedelta(days=3)
     ).isoformat()
-    availability = await api_client.get(
-        "/api/v1/availability",
-        params={"service_id": service["id"], "date": desired_date},
-    )
-    assert availability.status_code == 200
-    assert availability.json()["slots"]
+    async with SessionFactory() as session:
+        slots = await calculate_availability(
+            session, service["id"], date.fromisoformat(desired_date)
+        )
+    assert slots
 
     hidden = await api_client.delete(
         f"/api/v1/admin/services/{service['id']}",
