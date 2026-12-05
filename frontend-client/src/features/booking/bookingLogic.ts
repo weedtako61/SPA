@@ -142,7 +142,7 @@ export function currencyMinorUnitScale(currency: string): number {
       style: "currency",
       currency
     }).resolvedOptions().maximumFractionDigits;
-    return 10 ** digits;
+    return 10 ** (digits ?? 2);
   } catch {
     return 100;
   }
