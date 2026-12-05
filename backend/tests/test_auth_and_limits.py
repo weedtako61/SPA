@@ -298,6 +298,7 @@ def test_guest_phone_validation_uses_salon_default_region(monkeypatch: pytest.Mo
         time_to=datetime.strptime("11:00", "%H:%M").time(),
         guest_name="Nguyen Van A",
         guest_phone="0912345678",
+        personal_data_consent=True,
     )
 
     assert booking.guest_phone == "+84912345678"
