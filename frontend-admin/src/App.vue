@@ -547,7 +547,7 @@ const todayLabel = new Intl.DateTimeFormat("ru-RU", { dateStyle: "full" }).forma
 
 function initials(value: string) { return value.split("@")[0].split(/[._-]/).map((part) => part[0] || "").join("").slice(0,2).toUpperCase(); }
 function plural(value: number, forms: string[]) { const n=Math.abs(value)%100; const n1=n%10; if(n>10&&n<20)return forms[2]; if(n1>1&&n1<5)return forms[1]; if(n1===1)return forms[0]; return forms[2]; }
-function money(minor: unknown) { const value=Number(minor || 0)/currencyScale.value; return new Intl.NumberFormat("ru-RU",{style:"currency",currency:settings.value.currency || "RUB",maximumFractionDigits:0}).format(value); }
+function money(minor: unknown) { const value=Number(minor || 0)/currencyScale.value; return new Intl.NumberFormat("ru-RU",{style:"currency",currency:settings.value.currency || "RUB",minimumFractionDigits:0,maximumFractionDigits:currencyDigits.value ?? 2}).format(value); }
 function bytes(size: number) { if(size<1024)return size+" Б"; if(size<1024*1024)return (size/1024).toFixed(0)+" КБ"; return (size/1024/1024).toFixed(1)+" МБ"; }
 function dateTime(value: unknown) { if(!value)return "—"; const d=new Date(String(value)); return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"}).format(d); }
 function formatValue(value: unknown) { if(value===null||value===undefined||value==="")return "—"; if(typeof value==="boolean")return value?"Да":"Нет"; if(typeof value==="object")return JSON.stringify(value); return String(value); }
