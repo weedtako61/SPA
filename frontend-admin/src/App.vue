@@ -25,7 +25,7 @@
   <div v-else class="admin-shell">
     <div v-if="menuOpen" class="mobile-scrim" @click="menuOpen = false"></div>
     <aside class="sidebar" :class="{ 'sidebar-open': menuOpen }">
-      <a class="brand" href="#" @click.prevent="select('dashboard')">
+      <a class="brand" href="/admin/" @click.prevent="select('dashboard')">
         <span class="brand-mark">A</span>
         <span><strong>AQUASPA</strong><small>THERMAL SANCTUARY</small></span>
       </a>
