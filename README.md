@@ -14,7 +14,7 @@ AQUASPA — премиальный SPA-комплекс с публичным с
 ## Требования
 
 - Python **3.12 или 3.13**.
-- Node.js **20.18+**, npm **10.8+**.
+- Node.js **22.12+** (рекомендуется Node 24 LTS), npm **10.8+**.
 - Для Docker-развёртывания — Docker Engine/Desktop и Docker Compose v2.
 
 ## Быстрый запуск на Windows (PowerShell)
