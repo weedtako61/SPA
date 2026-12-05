@@ -224,3 +224,15 @@ async def test_empty_video_slots_are_hidden_unless_preview_is_requested(
     assert len(preview_slots.json()) == 4
     assert all(item["video_url"] is None for item in preview_slots.json())
     assert all(item["is_active"] is False for item in preview_slots.json())
+
+
+def test_local_csrf_origin_accepts_loopback_aliases_only_on_configured_ports() -> None:
+    from app.security.dependencies import is_allowed_origin
+
+    assert is_allowed_origin("http://localhost:5173")
+    assert is_allowed_origin("http://127.0.0.1:5173")
+    assert is_allowed_origin("http://[::1]:5173")
+    assert is_allowed_origin("http://127.0.0.1:5174")
+    assert not is_allowed_origin("http://127.0.0.1:5175")
+    assert not is_allowed_origin("http://attacker.localhost:5173")
+    assert not is_allowed_origin("https://127.0.0.1:5173")
